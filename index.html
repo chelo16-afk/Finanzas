@@ -414,7 +414,10 @@ function msiSchedule(m){
   else for(let k=0;k<n;k++)out.push(ymd(D(p.getFullYear(),p.getMonth()+k,p.getDate())));
   return out;
 }
-const msiMonthly=m=>m.total/Math.max(1,m.months|0);
+// banks bill whole pesos: every installment rounded up, the last one takes the difference
+const msiMonthly=m=>{const n=Math.max(1,m.months|0),q=m.total/n,c=Math.ceil(q-1e-9);return c*(n-1)<m.total?c:Math.ceil(q*100-1e-9)/100};
+const msiAmt=(m,i)=>{const n=Math.max(1,m.months|0),b=msiMonthly(m);return i<n-1?b:Math.round((m.total-b*(n-1))*100)/100};
+const msiPaid=(m,k)=>{let s=0;for(let i=0;i<k;i++)s+=msiAmt(m,i);return s};
 function msiInstallments(from,to,accId){ // cut dates in (from,to]
   const r=[];
   for(const m of S.msi.values()){if(accId&&m.acc!==accId)continue;msiSchedule(m).forEach((d,i)=>{if(d>from&&d<=to)r.push({m,i,d})})}
@@ -424,7 +427,7 @@ function cardState(c){
   const t=TODAY(),ts=ymd(t),init=c.initDate||'0000';
   const txs=[...S.tx.values()];
   const charges=(a,b)=>txs.filter(x=>x.acc===c.id&&x.type==='gasto'&&x.date>a&&x.date<=b&&after(c,x)).reduce((s,x)=>s+x.amount,0)
-    +msiInstallments(a,b,c.id).reduce((s,x)=>s+msiMonthly(x.m),0)
+    +msiInstallments(a,b,c.id).reduce((s,x)=>s+msiAmt(x.m,x.i),0)
     -txs.filter(x=>x.acc===c.id&&x.type==='ingreso'&&x.date>a&&x.date<=b&&after(c,x)).reduce((s,x)=>s+x.amount,0);
   const pays=(a,b)=>txs.filter(x=>x.type==='transfer'&&x.to===c.id&&x.date>a&&x.date<=b&&after(c,x)).reduce((s,x)=>s+x.amount,0);
   // used credit
@@ -435,7 +438,7 @@ function cardState(c){
     if(x.type==='transfer'&&x.to===c.id)used-=x.amount;
     if(x.type==='transfer'&&x.acc===c.id)used+=x.amount;}
   for(const m of S.msi.values()){if(m.acc!==c.id)continue;
-    if(m.date>=init)used+=m.total;else{const left=msiSchedule(m).filter(d=>d>init).length;used+=msiMonthly(m)*left}}
+    if(m.date>=init)used+=m.total;else{const sc=msiSchedule(m),done=sc.filter(d=>d<=init).length;used+=m.total-msiPaid(m,done)}}
   if(!c.cutDay||!c.payDay)return{used,noDates:true};
   const lc=cutOnOrBefore(c,t),pc=shiftCut(c,lc,-1),due=dueOf(c,lc),lcs=ymd(lc),pcs=ymd(pc);
   let statement;
@@ -444,7 +447,7 @@ function cardState(c){
   const paid=init>lcs?pays(ymd(addDays(parseD(init),-1)),ts):pays(lcs,ts);
   const toPay=Math.max(0,Math.round((statement-paid)*100)/100);
   const nc=shiftCut(c,lc,1),nd=dueOf(c,nc);
-  const msiSum=(a,b)=>msiInstallments(a,b,c.id).reduce((s,x)=>s+msiMonthly(x.m),0);
+  const msiSum=(a,b)=>msiInstallments(a,b,c.id).reduce((s,x)=>s+msiAmt(x.m,x.i),0);
   const ncs=ymd(nc),stMsi=msiSum(pcs,lcs),nextMsi=msiSum(ts,ncs);
   // the period in progress already owes the installments that land on its cut
   // plus what was already owed after the last cut when the card was set up
@@ -603,7 +606,7 @@ function runRecurring(){
 function monthItems(key){
   const items=[...S.tx.values()].filter(t=>t.date.startsWith(key));
   // MSI installments land in the month of the cut that bills them
-  for(const x of msiInstallments(key+'-00',key+'-99'))items.push({id:'msi-'+x.m.id+'-'+x.i,virt:x.m.id,type:'gasto',amount:msiMonthly(x.m),concept:x.m.concept+' · '+(x.i+1)+'/'+x.m.months,cat:x.m.cat||'Otros',acc:x.m.acc,date:x.d,ts:0});
+  for(const x of msiInstallments(key+'-00',key+'-99'))items.push({id:'msi-'+x.m.id+'-'+x.i,virt:x.m.id,type:'gasto',amount:msiAmt(x.m,x.i),concept:x.m.concept+' · '+(x.i+1)+'/'+x.m.months,cat:x.m.cat||'Otros',acc:x.m.acc,date:x.d,ts:0});
   return items.sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
 }
 function streak(){
@@ -719,7 +722,7 @@ function renderCards(){
   const h=accList().map(a=>{
     if(a.type==='credito'){
       const s=cardState(a),lim=a.limit||0,av=lim-s.used,pu=lim>0?s.used/lim*100:0;
-      const ms=[...S.msi.values()].filter(m=>m.acc===a.id).map(m=>{const sc=msiSchedule(m),billed=sc.filter(d=>d<=ymd(TODAY())).length;return{m,billed,left:m.total-msiMonthly(m)*billed}}).filter(x=>x.billed<x.m.months).sort((x,y)=>x.left-y.left);
+      const ms=[...S.msi.values()].filter(m=>m.acc===a.id).map(m=>{const sc=msiSchedule(m),billed=sc.filter(d=>d<=ymd(TODAY())).length;return{m,billed,left:Math.round((m.total-msiPaid(m,billed))*100)/100}}).filter(x=>x.billed<x.m.months).sort((x,y)=>x.left-y.left);
       let status='';
       if(s.noDates)status='<p>Agrega tu día de corte y de pago para calcular cuánto pagar.</p>';
       else{
@@ -1081,7 +1084,7 @@ function msiSheet(m){
    ${acts(isNew)}`,()=>{
     const q=()=>{const t=num($('#mt').value),k=parseInt($('#mm').value);if(!(t>0)){$('#mq').textContent='';return}
       const sc=msiSchedule({acc:$('#ma').value,months:k,date:$('#md').value||ymd(TODAY())}),today=ymd(TODAY()),done=sc.filter(d=>d<=today).length,nx=sc.find(d=>d>today);
-      $('#mq').textContent=`Pagas ${money(Math.round(t/k*100)/100)} al mes durante ${k} meses. `+(done?`Ya te cobraron ${done} de ${k}. `:'')+(nx?`La siguiente entra en el corte del ${fmtShort(parseD(nx))} y se suma a lo que pagas ese mes.`:'Ya terminaste de pagarla.')};
+      $('#mq').textContent=`Pagas ${money(msiMonthly({total:t,months:k}))} al mes durante ${k} meses. `+(done?`Ya te cobraron ${done} de ${k}. `:'')+(nx?`La siguiente entra en el corte del ${fmtShort(parseD(nx))} y se suma a lo que pagas ese mes.`:'Ya terminaste de pagarla.')};
     $('#mt').oninput=q;$('#mm').onchange=q;$('#ma').onchange=q;$('#md').onchange=q;$('#md').oninput=q;q();bindCancel();
     $('#ok').onclick=()=>{const total=num($('#mt').value);if(!(total>0)){$('#mt').focus();return}
       store.set('msi',{...m,id:m.id||uid(),concept:$('#mn').value.trim()||'Compra a meses',total,months:parseInt($('#mm').value),acc:$('#ma').value,date:$('#md').value||ymd(TODAY()),cat:$('#mc').value});closeSheet()};
@@ -1196,7 +1199,7 @@ function backupSheet(){
   let last='';try{last=localStorage.getItem(KEY+'.bk')||''}catch(e){}
   openSheet(`<h3>Respaldo y exportar</h3>
    <p class="note">Tus datos se guardan solo en este iPhone. Si borras la app o cambias de teléfono, se pierden sin respaldo. Guárdalo en Archivos o en iCloud Drive.</p>
-   <p class="note">Versión 12 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
+   <p class="note">Versión 13 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
    <div class="btns" style="flex-direction:column"><button class="p" id="bk1">Descargar respaldo</button><button id="bk2">Restaurar desde respaldo</button><button id="bk3">Exportar a Excel (CSV)</button></div>
    <input type="file" id="bkf" accept=".json,application/json" class="hide">
    <div class="acts"><button class="sec" id="can">Cerrar</button></div>`,()=>{
