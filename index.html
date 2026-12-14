@@ -369,9 +369,11 @@ const KW={
  'Ventas':'venta vendi cliente factura'
 };
 const KWMAP={};for(const[c,w]of Object.entries(KW))for(const k of w.split(' '))KWMAP[norm(k)]=c;
-const INCOME_WORDS=['ingreso','sueldo','salario','nomina','quincena','beca','mesada','me pagaron','me depositaron','cobre','vendi','venta','reembolso'];
+// spoken "received money" verbs: they mark an income and give it a name when nothing else is said
+const INCOME_VERBS={'me pagaron':'Pago recibido','me depositaron':'Depósito','me depositan':'Depósito','me transfirieron':'Transferencia','me mandaron':'Transferencia','me pasaron':'Transferencia','me cayo':'Depósito','me cayeron':'Depósito','me dieron':'Dinero recibido','me regalaron':'Regalo recibido','recibi':'Dinero recibido','me regresaron':'Reembolso','me devolvieron':'Reembolso','gane':'Ganancia','cobre':'Cobro'};
+const INCOME_WORDS=['ingreso','sueldo','salario','nomina','quincena','beca','mesada','vendi','venta','reembolso',...Object.keys(INCOME_VERBS)];
 const PAY_WORDS=['pague la','pague a','pago a','pago de','pago la','abone','abono','pagar la','pague mi','pago mi','pague tarjeta','pago tarjeta','pague'];
-const FILL=new Set(['con','en','de','del','la','el','los','las','por','para','tarjeta','tdc','tdd','credito','debito','pague','pago','compre','gaste','hoy','ayer','antier','anteayer','mi','un','una','y','al','a','pesos','peso','me','fue','fueron','desde','use','usando']);
+const FILL=new Set(['con','en','de','del','la','el','los','las','por','para','tarjeta','tdc','tdd','credito','debito','pague','pago','compre','gaste','hoy','ayer','antier','anteayer','mi','un','una','y','al','a','pesos','peso','me','fue','fueron','desde','use','usando','mis']);
 const TYPES={efectivo:'Efectivo',debito:'Débito',credito:'Crédito',vales:'Vales'};
 
 const S={inv:new Map(),tx:new Map(),rec:new Map(),acc:new Map(),msi:new Map(),goal:new Map(),debt:new Map(),cfg:new Map(),ready:{},mode:'loading'};
@@ -493,6 +495,8 @@ function parseQuick(raw){
   if(!s.trim())return null;
   let type=s.trim().startsWith('+')?'ingreso':'gasto';
   if(type==='gasto'&&INCOME_WORDS.some(w=>s.includes(' '+w+' ')))type='ingreso';
+  let verbName='';
+  if(type==='ingreso')for(const[v,n]of Object.entries(INCOME_VERBS))if(s.includes(' '+v+' ')){verbName=n;s=s.replace(' '+v+' ',' ');break}
   let d=TODAY();
   if(/ (antier|anteayer) /.test(s))d=addDays(d,-2);else if(/ ayer /.test(s))d=addDays(d,-1);
   const m=s.match(/\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|mil)?(?=\s)/);
@@ -519,7 +523,7 @@ function parseQuick(raw){
   if(prev)cat=prev.cat;
   if(!cat)for(const w of words){const c=KWMAP[w]||KWMAP[w.replace(/e?s$/,'')];if(c&&(type==='ingreso')===CATS_IN.some(x=>x[0]===c)){cat=c;break}}
   if(!cat)cat=type==='ingreso'?'Otros ingresos':'Otros';
-  if(!concept)concept=cat;
+  if(!concept)concept=verbName||cat;
   if(!acc)acc=prev?.acc&&accById(prev.acc)?prev.acc:lastAcc();
   return{type,amount,concept,cat,acc,date:ymd(d)};
 }
