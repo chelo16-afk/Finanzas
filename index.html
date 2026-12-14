@@ -399,9 +399,9 @@ const isCredit=id=>accById(id)?.type==='credito';
 function lastAcc(){try{const a=localStorage.getItem('fin.lastAcc');if(a&&accById(a))return a}catch(e){}return 'cash'}
 function rememberAcc(a){try{localStorage.setItem('fin.lastAcc',a)}catch(e){}}
 const defaultFrom=()=>{const d=accList().find(a=>a.type==='debito');return d?d.id:'cash'};
-// a tx counts toward an account's balance if it happened after the account's starting point
-// counts if registered after the balance was set (a back-dated entry typed later is new info)
-const after=(a,t)=>a.initTs?(t.ts||0)>a.initTs||t.date>a.initDate:true;
+// a tx counts toward an account's balance only if it happened after the balance was copied from the bank:
+// anything dated before that day is already inside the bank's number, even if it is typed in later
+const after=(a,t)=>!a.initTs||t.date>a.initDate||(t.date===a.initDate&&(t.ts||0)>a.initTs);
 
 /* ---------- credit card math ---------- */
 const cutOnOrBefore=(c,d)=>{let x=D(d.getFullYear(),d.getMonth(),c.cutDay);if(x>d)x=D(d.getFullYear(),d.getMonth()-1,c.cutDay);return x};
@@ -1196,7 +1196,7 @@ function backupSheet(){
   let last='';try{last=localStorage.getItem(KEY+'.bk')||''}catch(e){}
   openSheet(`<h3>Respaldo y exportar</h3>
    <p class="note">Tus datos se guardan solo en este iPhone. Si borras la app o cambias de teléfono, se pierden sin respaldo. Guárdalo en Archivos o en iCloud Drive.</p>
-   <p class="note">Versión 11 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
+   <p class="note">Versión 12 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
    <div class="btns" style="flex-direction:column"><button class="p" id="bk1">Descargar respaldo</button><button id="bk2">Restaurar desde respaldo</button><button id="bk3">Exportar a Excel (CSV)</button></div>
    <input type="file" id="bkf" accept=".json,application/json" class="hide">
    <div class="acts"><button class="sec" id="can">Cerrar</button></div>`,()=>{
