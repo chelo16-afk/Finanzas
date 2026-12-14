@@ -200,6 +200,14 @@ button:active:not(:disabled),a.card:active,.back:active{transform:scale(.97);opa
 h2{font:700 19px/1.2 -apple-system,system-ui,sans-serif;margin:22px 0 10px;display:flex;align-items:baseline;gap:8px}
 h2 small{font-weight:500;font-size:14px;color:var(--mut)}
 #goals>.empty,#debts .empty{margin-bottom:14px}
+
+.spark{display:block;width:100%;height:54px;margin:12px 0 4px}
+.spark path{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.up{color:var(--ok)!important}.dn{color:var(--rose)!important}
+.invtot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:8px}
+.invtot div{background:var(--bg2);border-radius:14px;padding:10px 12px}
+.invtot span{display:block;color:var(--mut);font-size:12px}
+.invtot b{font-weight:700;font-size:18px}
 @media(max-width:360px){.grid2{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -259,9 +267,14 @@ h2 small{font-weight:500;font-size:14px;color:var(--mut)}
   </section>
 
   <section class="view" id="v-metas">
-    <div class="vh"><h1>Metas de ahorro</h1></div>
+    <div class="vh"><h1>Metas</h1></div>
+    <h2>Ahorro</h2>
     <div id="goals"></div>
     <button class="add" id="addgoal">+ Nueva meta</button>
+    <h2>Inversiones <small id="invupd"></small></h2>
+    <div id="invs"></div>
+    <button class="add" id="addinv">+ Agregar inversión</button>
+    <p class="note">Bitcoin se actualiza en vivo; el S&amp;P 500 (seguido con VOO convertido a pesos) se actualiza varias veces al día. «Ganancia» = lo que vale hoy menos el dinero neto que metiste (compras menos ventas). Las comisiones y los impuestos no se incluyen.</p>
   </section>
 
   <section class="view" id="v-deudas">
@@ -343,8 +356,8 @@ const PAY_WORDS=['pague la','pague a','pago a','pago de','pago la','abone','abon
 const FILL=new Set(['con','en','de','del','la','el','los','las','por','para','tarjeta','tdc','tdd','credito','debito','pague','pago','compre','gaste','hoy','ayer','antier','anteayer','mi','un','una','y','al','a','pesos','peso','me','fue','fueron','desde','use','usando']);
 const TYPES={efectivo:'Efectivo',debito:'Débito',credito:'Crédito',vales:'Vales'};
 
-const S={tx:new Map(),rec:new Map(),acc:new Map(),msi:new Map(),goal:new Map(),debt:new Map(),cfg:new Map(),ready:{},mode:'loading'};
-const COLS=['tx','rec','acc','msi','goal','debt','cfg'];
+const S={inv:new Map(),tx:new Map(),rec:new Map(),acc:new Map(),msi:new Map(),goal:new Map(),debt:new Map(),cfg:new Map(),ready:{},mode:'loading'};
+const COLS=['tx','rec','acc','msi','goal','debt','cfg','inv'];
 let cur=new Date();cur=new Date(cur.getFullYear(),cur.getMonth(),1);
 let dict=null;const KEY='finanzas.v1';
 
@@ -628,7 +641,7 @@ function render(){
     $('#list').innerHTML=h;
     $('#recent').innerHTML=items.slice(0,5).map(txRow).join('');
   }
-  renderCards();renderGoals();renderDebts();renderRecs();
+  renderCards();renderGoals();renderDebts();renderRecs();renderInv();
 }
 function txRow(t){
   const tr=t.type==='transfer';
@@ -701,6 +714,96 @@ function renderRecs(){
   const rs=[...S.rec.values()].sort((a,b)=>a.day-b.day);
   const tot=rs.filter(r=>r.active!==false&&r.type==='gasto').reduce((a,r)=>a+r.amount,0);
   $('#recs').innerHTML=rs.length?rs.map(r=>`<button class="row" data-rec="${esc(r.id)}"><span><p>${esc(r.concept)}${r.active===false?' (pausado)':''}</p><p>Día ${r.day} · ${esc(r.cat)} · ${esc(accName(r.acc))}</p></span><b style="font-weight:500;color:${r.type==='ingreso'?'var(--ok)':'var(--ink)'}">${r.type==='ingreso'?'+':''}${esc(money(r.amount))}</b></button>`).join('')+`<p class="note">Gastos fijos al mes: <b style="color:var(--ink)">${esc(money(tot))}</b></p>`:'<div class="empty">No tienes fijos todavía. Agrega la renta, el celular o tus suscripciones.</div>';
+}
+
+
+/* ---------- investments ---------- */
+const ASSETS={btc:{name:'Bitcoin',unit:'BTC',color:'#f2a64b'},sp500:{name:'S&P 500',unit:'VOO',color:'#6aa9ff'},manual:{name:'Otra inversión',unit:'',color:'#b49cff'}};
+const P={btc:null,sp500:null,updated:null,live:null};
+async function loadPrices(){
+  try{const r=await fetch('prices.json',{cache:'no-store'});if(r.ok){const j=await r.json();P.btc=j.btc||P.btc;P.sp500=j.sp500||P.sp500;P.updated=j.updated||P.updated}}catch(e){}
+  try{const r=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=mxn&include_24hr_change=true');
+    if(r.ok){const j=await r.json();const b=j.bitcoin;if(b&&b.mxn){P.btc={...(P.btc||{}),mxn:b.mxn,chg:b.mxn_24h_change};P.live=Date.now()}}}catch(e){}
+  renderInv();
+}
+const priceOf=a=>a==='btc'?P.btc?.mxn:a==='sp500'?P.sp500?.mxn:null;
+function invCalc(v){
+  const buys=v.buys||[];let units=0,net=0;
+  for(const b of buys){const sign=b.sell?-1:1;net+=sign*b.amt;if(b.price>0)units+=sign*b.amt/b.price}
+  const px=priceOf(v.asset);
+  const value=v.asset==='manual'?(v.value??net):px?units*px:null;
+  return{units,net,value,gain:value==null?null:value-net,px};
+}
+const pct=x=>(x>0?'+':'')+(Math.abs(x)<10?x.toFixed(1):Math.round(x))+'%';
+const signMoney=x=>(x>0?'+':x<0?'-':'')+money(Math.abs(Math.round(x)));
+function spark(arr,color){
+  if(!arr||arr.length<2)return'';
+  const mn=Math.min(...arr),mx=Math.max(...arr),r=mx-mn||1;
+  const d=arr.map((v,i)=>(i?'L':'M')+(i/(arr.length-1)*100).toFixed(2)+','+(28-(v-mn)/r*26).toFixed(2)).join(' ');
+  return`<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" stroke="${color}"/></svg>`;
+}
+function ago(ts){if(!ts)return'';const m=Math.round((Date.now()-new Date(ts).getTime())/60000);return m<2?'ahora':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} d`}
+function renderInv(){
+  const el=$('#invs');if(!el)return;
+  const vs=[...S.inv.values()].sort((a,b)=>a.name.localeCompare(b.name));
+  $('#invupd').textContent=P.updated||P.live?'precios '+ago(P.live&&(!P.updated||P.live>new Date(P.updated).getTime())?P.live:P.updated):'';
+  if(!vs.length){el.innerHTML='<div class="empty" style="margin-bottom:14px">Registra lo que compres de Bitcoin, S&amp;P 500 u otra inversión y ve cuánto vale hoy y cuánto has ganado o perdido.</div>';return}
+  const cs=vs.map(v=>({v,c:invCalc(v)}));
+  const known=cs.filter(x=>x.c.value!=null);
+  const tv=known.reduce((s,x)=>s+x.c.value,0),tn=known.reduce((s,x)=>s+x.c.net,0),tg=tv-tn;
+  let h=`<div class="card"><p>Tus inversiones valen</p><div class="amt">${esc(money(Math.round(tv)))}</div><div class="invtot"><div><span>Metiste</span><b>${esc(money(Math.round(tn)))}</b></div><div><span>Ganancia</span><b class="${tg>=0?'up':'dn'}">${esc(signMoney(tg))}${tn>0?` <small>${esc(pct(tg/tn*100))}</small>`:''}</b></div></div></div>`;
+  h+=cs.map(({v,c})=>{
+    const A=ASSETS[v.asset]||ASSETS.manual,src=v.asset==='btc'?P.btc:v.asset==='sp500'?P.sp500:null;
+    const day=src&&src.chg!=null?`<span class="pill ${src.chg>=0?'g':'r'}">hoy ${esc(pct(src.chg))}</span>`:'';
+    const arr=src&&src.spark;const trend=arr&&arr.length>1?(arr[arr.length-1]/arr[0]-1)*100:null;
+    return`<div class="card"><h3>${esc(v.name)}<span>${v.name===A.name?'':esc(A.name)}</span></h3>
+      ${c.value==null?'<p>Cargando precio…</p>':`<div class="amt">${esc(money(Math.round(c.value)))}</div><p>Metiste <b>${esc(money(Math.round(c.net)))}</b> · <b class="${c.gain>=0?'up':'dn'}">${esc(signMoney(c.gain))}${c.net>0?' ('+esc(pct(c.gain/c.net*100))+')':''}</b> ${day}</p>`}
+      ${arr?spark(arr,trend>=0?'#4fd1a5':'#ff8fa3')+`<p>Últimos 30 días: <b class="${trend>=0?'up':'dn'}">${esc(pct(trend))}</b>${c.px?` · 1 ${esc(A.unit)} = ${esc(money(Math.round(c.px)))}`:''}</p>`:''}
+      ${v.asset==='manual'&&v.valDate?`<p>Valor actualizado el ${esc(fmtShort(parseD(v.valDate)))}</p>`:''}
+      <div class="btns"><button class="p" data-ibuy="${esc(v.id)}">Compré más</button><button data-isell="${esc(v.id)}">Vendí</button>${v.asset==='manual'?`<button data-ival="${esc(v.id)}">Actualizar valor</button>`:''}<button data-inv="${esc(v.id)}">Editar</button></div></div>`;
+  }).join('');
+  el.innerHTML=h;
+}
+function invSheet(v){
+  const isNew=!v;v=v||{asset:'btc',name:'Bitcoin',buys:[]};let asset=v.asset;
+  openSheet(`<h3>${isNew?'Nueva inversión':'Editar inversión'}</h3>
+   ${isNew?`<div class="seg" id="seg"><button data-t="btc">Bitcoin</button><button data-t="sp500">S&amp;P 500</button><button data-t="manual">Otra</button></div>`:''}
+   <label for="vn">Nombre</label><input class="f" id="vn" value="${esc(v.name)}" placeholder="Bitcoin, S&P 500 en GBM, CETES…">
+   ${isNew?`<label for="va">¿Cuánto invertiste? (pesos)</label><input class="f amt" id="va" inputmode="decimal" placeholder="0">
+   <div id="vpw"><label for="vp" id="vpl">Precio al que compraste</label><input class="f" id="vp" inputmode="decimal"><p class="note" id="vpn"></p></div>
+   <label for="vd">Fecha</label><input class="f" type="date" id="vd" value="${ymd(TODAY())}">`:''}
+   ${acts(isNew)}`,()=>{
+    const setA=a=>{asset=a;sheet.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.t===a));
+      if(!isNew)return;const nm=$('#vn');if(!nm.dataset.touched)nm.value=a==='manual'?'':ASSETS[a].name;
+      $('#vpw').classList.toggle('hide',a==='manual');const px=priceOf(a);
+      $('#vpl').textContent=a==='btc'?'Precio de 1 BTC cuando compraste (pesos)':'Precio de 1 VOO cuando compraste (pesos)';
+      $('#vp').value=px?Math.round(px):'';$('#vpn').textContent=px?'Puse el precio de hoy. Cámbialo si compraste otro día.':'Sin precio por ahora: escríbelo tú.'};
+    if(isNew){sheet.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>setA(b.dataset.t));$('#vn').oninput=()=>$('#vn').dataset.touched=1;setA(asset)}
+    bindCancel();
+    $('#ok').onclick=()=>{const name=$('#vn').value.trim()||ASSETS[asset].name;
+      if(isNew){const amt=num($('#va').value);if(!(amt>0)){$('#va').focus();return}
+        const price=asset==='manual'?1:num($('#vp').value);if(asset!=='manual'&&!(price>0)){$('#vp').focus();return}
+        store.set('inv',{id:uid(),asset,name,buys:[{d:$('#vd').value||ymd(TODAY()),amt,price}],...(asset==='manual'?{value:amt,valDate:ymd(TODAY())}:{})})}
+      else store.set('inv',{...v,name});
+      closeSheet()};
+    if(!isNew)$('#x').onclick=()=>{const old={...v};closeSheet();store.del('inv',v.id);toast('Inversión borrada',()=>store.set('inv',old))};
+  });
+}
+function invMoveSheet(v,sell){
+  const px=priceOf(v.asset),man=v.asset==='manual';
+  openSheet(`<h3>${sell?'Vendí':'Compré más'} · ${esc(v.name)}</h3>
+   <label for="ma">${sell?'¿Cuánto recibiste? (pesos)':'¿Cuánto invertiste? (pesos)'}</label><input class="f amt" id="ma" inputmode="decimal" placeholder="0">
+   ${man?'':`<label for="mp">Precio de 1 ${esc(ASSETS[v.asset].unit)} (pesos)</label><input class="f" id="mp" inputmode="decimal" value="${px?Math.round(px):''}">`}
+   <label for="md2">Fecha</label><input class="f" type="date" id="md2" value="${ymd(TODAY())}">${acts(true)}`,()=>{
+    bindCancel();$('#ok').onclick=()=>{const amt=num($('#ma').value);if(!(amt>0)){$('#ma').focus();return}
+      const price=man?1:num($('#mp').value);if(!(price>0)){$('#mp').focus();return}
+      const n={...v,buys:[...(v.buys||[]),{d:$('#md2').value||ymd(TODAY()),amt,price,...(sell?{sell:true}:{})}]};
+      if(man)n.value=Math.max(0,(v.value??0)+(sell?-amt:amt));
+      store.set('inv',n);closeSheet()}});
+}
+function invValueSheet(v){
+  openSheet(`<h3>¿Cuánto vale hoy ${esc(v.name)}?</h3><label for="mv">Valor actual (pesos)</label><input class="f amt" id="mv" inputmode="decimal" value="${v.value??''}"><p class="note">Lo ves en la app donde invertiste.</p>${acts(true)}`,()=>{
+    bindCancel();$('#ok').onclick=()=>{const val=num($('#mv').value);if(!(val>=0)){$('#mv').focus();return}store.set('inv',{...v,value:val,valDate:ymd(TODAY())});closeSheet()}});
 }
 
 /* ---------- sheets ---------- */
@@ -931,7 +1034,7 @@ function backupSheet(){
   let last='';try{last=localStorage.getItem(KEY+'.bk')||''}catch(e){}
   openSheet(`<h3>Respaldo y exportar</h3>
    <p class="note">Tus datos se guardan solo en este iPhone. Si borras la app o cambias de teléfono, se pierden sin respaldo. Guárdalo en Archivos o en iCloud Drive.</p>
-   <p class="note">Versión 7 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
+   <p class="note">Versión 8 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
    <div class="btns" style="flex-direction:column"><button class="p" id="bk1">Descargar respaldo</button><button id="bk2">Restaurar desde respaldo</button><button id="bk3">Exportar a Excel (CSV)</button></div>
    <input type="file" id="bkf" accept=".json,application/json" class="hide">
    <div class="acts"><button class="sec" id="can">Cerrar</button></div>`,()=>{
@@ -966,11 +1069,15 @@ document.addEventListener('click',e=>{
   else if(ds.goal){const g=S.goal.get(ds.goal);if(g)goalSheet({...g})}
   else if(ds.gadd||ds.gsub){const g=S.goal.get(ds.gadd||ds.gsub),sign=ds.gadd?1:-1;if(g)amountSheet(ds.gadd?'Abonar a '+g.name:'Retirar de '+g.name,ds.gadd?'Apartar dinero para tu meta. No cuenta como gasto.':'Sacar dinero de esta meta.',(v,d)=>store.set('goal',{...g,adds:[...(g.adds||[]),{d,amt:sign*v}]}))}
   else if(ds.debt){const d=S.debt.get(ds.debt);if(d)debtSheet({...d})}
+  else if(ds.inv){const v=S.inv.get(ds.inv);if(v)invSheet({...v})}
+  else if(ds.ibuy||ds.isell){const v=S.inv.get(ds.ibuy||ds.isell);if(v)invMoveSheet(v,!!ds.isell)}
+  else if(ds.ival){const v=S.inv.get(ds.ival);if(v)invValueSheet(v)}
   else if(ds.dpay){const d=S.debt.get(ds.dpay);if(d)amountSheet(d.dir==='debo'?'Abono a '+d.who:d.who+' te pagó','Si salió o entró dinero de una cuenta, regístralo también como movimiento.',(v,dt)=>store.set('debt',{...d,pays:[...(d.pays||[]),{d:dt,amt:v}]}))}
 });
 $('#addacc').onclick=()=>accSheet(null);
 $('#addmsi').onclick=()=>msiSheet(null);
 $('#addgoal').onclick=()=>goalSheet(null);
+$('#addinv').onclick=()=>invSheet(null);
 $('#adddebt').onclick=()=>debtSheet(null);
 $('#addrec').onclick=()=>recSheet(null);
 $('#openbud').onclick=budgetSheet;$('#gear').onclick=budgetSheet;
@@ -994,7 +1101,8 @@ S.mode='local';COLS.forEach(c=>S.ready[c]=true);
 render();runRecurring();checkBackup();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();runRecurring()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();runRecurring();loadPrices()}});
+loadPrices();
 }
 </script>
 </body>
