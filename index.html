@@ -163,6 +163,28 @@ nav a.on svg{stroke-width:2.2}
 .tx{border-bottom:.5px solid var(--line)}
 .view{padding-bottom:210px}
 @media(prefers-reduced-motion:no-preference){.bar i,.cat .t i,.week i{transition:width .4s,height .4s}}
+
+/* --- native feel --- */
+.scrim{display:flex!important;opacity:0;pointer-events:none;transition:opacity .3s ease;background:rgba(0,0,0,.35)}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{transform:translateY(105%);transition:transform .42s cubic-bezier(.32,.72,0,1);will-change:transform;overscroll-behavior:contain;touch-action:pan-y}
+.scrim.on .sheet{transform:translateY(0)}
+.sheet.drag{transition:none}
+.sheet::before{width:40px;margin-bottom:16px}
+.toast{display:flex!important;opacity:0;pointer-events:none;transform:translate(-50%,12px);transition:opacity .25s,transform .35s cubic-bezier(.32,.72,0,1);box-shadow:0 8px 30px rgba(26,15,31,.25)}
+.toast.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.view.on{animation:vin .28s ease}
+@keyframes vin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+button,nav a{transition:transform .12s ease,opacity .12s ease,background-color .2s}
+button:active:not(:disabled),nav a:active{transform:scale(.96);opacity:.8}
+.tx:active,.row:active,.due:active{transform:none;background:var(--bg2)}
+.tx,.row{border-radius:10px;padding-inline:6px;margin-inline:-6px;width:calc(100% + 12px)}
+input,select{-webkit-appearance:none;appearance:none}
+select.f{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236d5f78' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px}
+.f:focus{outline:none;border-color:var(--rose);background:#fff;box-shadow:0 0 0 3px rgba(224,69,106,.15)}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+@media(prefers-reduced-motion:reduce){.sheet,.scrim,.toast,.view.on{transition:none;animation:none}}
 </style>
 </head>
 <body>
@@ -624,8 +646,18 @@ function renderRecs(){
 
 /* ---------- sheets ---------- */
 const scrim=$('#scrim'),sheet=$('#sheet');
-function openSheet(html,bind){sheet.innerHTML=html;scrim.classList.add('on');bind();const f=sheet.querySelector('input,select');if(f&&matchMedia('(pointer:fine)').matches)f.focus()}
-function closeSheet(){scrim.classList.remove('on');sheet.innerHTML=''}
+let sheetT=null;
+function openSheet(html,bind){clearTimeout(sheetT);sheet.style.transform='';sheet.classList.remove('drag');sheet.innerHTML=html;sheet.scrollTop=0;void sheet.offsetHeight;scrim.classList.add('on');document.body.style.overflow='hidden';bind();const f=sheet.querySelector('input,select');if(f&&matchMedia('(pointer:fine)').matches)f.focus()}
+function closeSheet(){if(document.activeElement)document.activeElement.blur();sheet.classList.remove('drag');sheet.style.transform='';scrim.style.opacity='';scrim.classList.remove('on');document.body.style.overflow='';clearTimeout(sheetT);sheetT=setTimeout(()=>{if(!scrim.classList.contains('on'))sheet.innerHTML=''},450)}
+/* swipe down to dismiss, like iOS sheets */
+{let y0=null,dy=0,t0=0,dragging=false;
+ sheet.addEventListener('touchstart',e=>{if(e.touches.length!==1||sheet.scrollTop>0||e.target.closest('input,select,textarea')){y0=null;return}y0=e.touches[0].clientY;t0=Date.now();dy=0;dragging=false},{passive:true});
+ sheet.addEventListener('touchmove',e=>{if(y0===null)return;dy=e.touches[0].clientY-y0;
+   if(!dragging){if(dy>6&&sheet.scrollTop<=0){dragging=true;sheet.classList.add('drag')}else if(dy<0){y0=null;return}else return}
+   e.preventDefault();const d=Math.max(0,dy);sheet.style.transform=`translateY(${d}px)`;scrim.style.opacity=String(Math.max(.2,1-d/(sheet.offsetHeight||600)))},{passive:false});
+ const end=()=>{if(y0===null)return;y0=null;if(!dragging)return;dragging=false;const v=dy/Math.max(1,Date.now()-t0);
+   if(dy>sheet.offsetHeight*.28||(dy>40&&v>.45))closeSheet();else{sheet.classList.remove('drag');sheet.style.transform='';scrim.style.opacity=''}};
+ sheet.addEventListener('touchend',end);sheet.addEventListener('touchcancel',end);}
 scrim.addEventListener('click',e=>{if(e.target===scrim)closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&scrim.classList.contains('on'))closeSheet()});
 const catOpts=(type,sel)=>(type==='ingreso'?CATS_IN:CATS_OUT).map(([c])=>`<option ${c===sel?'selected':''}>${esc(c)}</option>`).join('');
@@ -885,7 +917,7 @@ $('#prev').onclick=()=>{cur=new Date(cur.getFullYear(),cur.getMonth()-1,1);rende
 $('#next').onclick=()=>{cur=new Date(cur.getFullYear(),cur.getMonth()+1,1);render()};
 
 let tt=null,undoFn=null;
-function toast(msg,undo){$('#tmsg').textContent=msg;undoFn=undo||null;$('#tundo').style.display=undo?'':'none';$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),5000)}
+function toast(msg,undo){$('#toast').classList.remove('on');void $('#toast').offsetWidth;$('#tmsg').textContent=msg;undoFn=undo||null;$('#tundo').style.display=undo?'':'none';$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),5000)}
 $('#tundo').onclick=()=>{if(undoFn)undoFn();undoFn=null;$('#toast').classList.remove('on')};
 
 function route(){const v=(location.hash||'#mes').slice(1);const ok=['mes','tarjetas','metas','deudas','fijos'].includes(v)?v:'mes';document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+ok));document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===ok));$('#monbox').style.visibility=ok==='mes'?'':'hidden';scrollTo(0,0)}
