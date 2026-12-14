@@ -651,9 +651,9 @@ function openSheet(html,bind){clearTimeout(sheetT);sheet.style.transform='';shee
 function closeSheet(){if(document.activeElement)document.activeElement.blur();sheet.classList.remove('drag');sheet.style.transform='';scrim.style.opacity='';scrim.classList.remove('on');document.body.style.overflow='';clearTimeout(sheetT);sheetT=setTimeout(()=>{if(!scrim.classList.contains('on'))sheet.innerHTML=''},450)}
 /* swipe down to dismiss, like iOS sheets */
 {let y0=null,dy=0,t0=0,dragging=false;
- sheet.addEventListener('touchstart',e=>{if(e.touches.length!==1||sheet.scrollTop>0||e.target.closest('input,select,textarea')){y0=null;return}y0=e.touches[0].clientY;t0=Date.now();dy=0;dragging=false},{passive:true});
+ sheet.addEventListener('touchstart',e=>{if(e.touches.length!==1||sheet.scrollTop>0){y0=null;return}y0=e.touches[0].clientY;t0=Date.now();dy=0;dragging=false},{passive:true});
  sheet.addEventListener('touchmove',e=>{if(y0===null)return;dy=e.touches[0].clientY-y0;
-   if(!dragging){if(dy>6&&sheet.scrollTop<=0){dragging=true;sheet.classList.add('drag')}else if(dy<0){y0=null;return}else return}
+   if(!dragging){if(dy>8&&sheet.scrollTop<=0){dragging=true;sheet.classList.add('drag');if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur()}else if(dy<0){y0=null;return}else return}
    e.preventDefault();const d=Math.max(0,dy);sheet.style.transform=`translateY(${d}px)`;scrim.style.opacity=String(Math.max(.2,1-d/(sheet.offsetHeight||600)))},{passive:false});
  const end=()=>{if(y0===null)return;y0=null;if(!dragging)return;dragging=false;const v=dy/Math.max(1,Date.now()-t0);
    if(dy>sheet.offsetHeight*.28||(dy>40&&v>.45))closeSheet();else{sheet.classList.remove('drag');sheet.style.transform='';scrim.style.opacity=''}};
@@ -869,7 +869,7 @@ function backupSheet(){
   let last='';try{last=localStorage.getItem(KEY+'.bk')||''}catch(e){}
   openSheet(`<h3>Respaldo y exportar</h3>
    <p class="note">Tus datos se guardan solo en este iPhone. Si borras la app o cambias de teléfono, se pierden sin respaldo. Guárdalo en Archivos o en iCloud Drive.</p>
-   <p class="note">Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
+   <p class="note">Versión 3 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
    <div class="btns" style="flex-direction:column"><button class="p" id="bk1">Descargar respaldo</button><button id="bk2">Restaurar desde respaldo</button><button id="bk3">Exportar a Excel (CSV)</button></div>
    <input type="file" id="bkf" accept=".json,application/json" class="hide">
    <div class="acts"><button class="sec" id="can">Cerrar</button></div>`,()=>{
@@ -930,7 +930,7 @@ try{loadAll(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){}
 S.mode='local';COLS.forEach(c=>S.ready[c]=true);
 render();runRecurring();checkBackup();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();runRecurring()}});
 }
 </script>
