@@ -208,6 +208,21 @@ h2 small{font-weight:500;font-size:14px;color:var(--mut)}
 .invtot div{background:var(--bg2);border-radius:14px;padding:10px 12px}
 .invtot span{display:block;color:var(--mut);font-size:12px}
 .invtot b{font-weight:700;font-size:18px}
+
+.caph{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.caph h3{margin:0}
+.sumhd{font:700 22px/1.2 -apple-system,system-ui,sans-serif;margin:0 0 4px}
+.sumrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+.sumrow:first-child{border-top:0}
+.sumrow b{font-weight:600;text-align:right}
+.tip{background:var(--bg2);border-radius:14px;padding:12px 14px;margin-top:10px;font-size:15px}
+.tip b{color:var(--gold)}
+.imp{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.imp input{width:22px;height:22px;accent-color:var(--gold)}
+.imp p{margin:0;font-size:15px}.imp p+p{font-size:13px;color:var(--mut)}
+.steps{margin:6px 0 0;padding-left:20px;font-size:15px;color:var(--ink)}
+.steps li{margin:6px 0}
+.steps code{color:var(--gold);font-family:inherit;font-weight:600}
 @media(max-width:360px){.grid2{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -217,6 +232,7 @@ h2 small{font-weight:500;font-size:14px;color:var(--mut)}
   <section class="view on" id="v-inicio">
     <header class="hello"><div><h1 id="greet">Hola</h1><p id="today"></p></div><button class="round" id="gear" aria-label="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></header>
     <div id="banner"></div>
+    <div id="sumcard"></div>
     <div class="card hero">
       <div class="wh"><span class="ic" style="background:var(--gold)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/></svg></span><span class="lab">Este mes</span><div class="end mon"><button class="ib" id="prev" aria-label="Mes anterior">‹</button><b id="mlabel"></b><button class="ib" id="next" aria-label="Mes siguiente">›</button></div></div>
       <small id="hlabel">Te queda este mes</small>
@@ -253,6 +269,7 @@ h2 small{font-weight:500;font-size:14px;color:var(--mut)}
 
   <section class="view" id="v-movimientos">
     <div class="vh"><a href="#inicio" class="back">‹ Inicio</a><h1>Movimientos<small id="mlabel2"></small></h1></div>
+    <button class="add" id="msum">Resumen del mes</button>
     <button class="add" id="export">Respaldo y exportar a Excel</button>
     <div id="ants"></div>
     <div class="card"><div id="list"></div></div>
@@ -296,7 +313,7 @@ h2 small{font-weight:500;font-size:14px;color:var(--mut)}
 <button class="fab" id="anotar"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Anotar</button>
 <div class="cscrim" id="cscrim"></div>
 <div class="cap" id="cap" role="dialog" aria-label="Anotar">
-  <h3>Anotar</h3>
+  <div class="caph"><h3>Anotar</h3><button type="button" class="lnk" id="impsiri">Importar de Siri</button></div>
   <div class="pv" id="pv"></div>
   <form class="qb" id="qf" autocomplete="off">
     <input id="q" enterkeyhint="done" placeholder="Ej. 150 tacos bbva" aria-label="Captura rápida">
@@ -305,6 +322,7 @@ h2 small{font-weight:500;font-size:14px;color:var(--mut)}
     <button type="submit">Guardar</button>
   </form>
 </div>
+<input type="file" id="impf" accept=".txt,text/plain" class="hide">
 
 <div class="scrim" id="scrim"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tundo">Deshacer</button></div>
@@ -641,7 +659,7 @@ function render(){
     $('#list').innerHTML=h;
     $('#recent').innerHTML=items.slice(0,5).map(txRow).join('');
   }
-  renderCards();renderGoals();renderDebts();renderRecs();renderInv();
+  renderCards();renderGoals();renderDebts();renderRecs();renderInv();renderSumCard();
 }
 function txRow(t){
   const tr=t.type==='transfer';
@@ -805,6 +823,112 @@ function invValueSheet(v){
   openSheet(`<h3>¿Cuánto vale hoy ${esc(v.name)}?</h3><label for="mv">Valor actual (pesos)</label><input class="f amt" id="mv" inputmode="decimal" value="${v.value??''}"><p class="note">Lo ves en la app donde invertiste.</p>${acts(true)}`,()=>{
     bindCancel();$('#ok').onclick=()=>{const val=num($('#mv').value);if(!(val>=0)){$('#mv').focus();return}store.set('inv',{...v,value:val,valDate:ymd(TODAY())});closeSheet()}});
 }
+
+
+/* ---------- monthly summary ---------- */
+function monthStats(key){
+  const it=monthItems(key);
+  const inc=it.filter(t=>t.type==='ingreso'&&!isCredit(t.acc)).reduce((a,t)=>a+t.amount,0);
+  const g=it.filter(t=>t.type==='gasto');
+  const out=g.reduce((a,t)=>a+t.amount,0);
+  const cat={},con={};
+  for(const t of g){cat[t.cat]=(cat[t.cat]||0)+t.amount;const k=t.cat+'|'+t.concept;con[k]=(con[k]||0)+t.amount}
+  const ant=g.filter(t=>!t.rec&&!t.virt&&t.amount<=(cfg().ant||100)).reduce((a,t)=>a+t.amount,0);
+  return{key,inc,out,save:inc-out,rate:inc>0?(inc-out)/inc*100:null,cat,con,ant,n:it.length};
+}
+const prevKey=key=>{const d=parseD(key+'-01');return ym(new Date(d.getFullYear(),d.getMonth()-1,1))};
+const monthName=key=>{const d=parseD(key+'-01');return MES[d.getMonth()]+(d.getFullYear()!==TODAY().getFullYear()?' '+d.getFullYear():'')};
+function monthSummary(key){
+  const A=monthStats(key),B=monthStats(prevKey(key));
+  const top=Object.entries(A.cat).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  let grow=null;
+  if(B.out>0)for(const[c,v]of Object.entries(A.cat)){const pv=B.cat[c]||0,d=v-pv;if(d>0&&(!grow||d>grow.d))grow={c,v,pv,d}}
+  let growWhy='';
+  if(grow){const cs=Object.entries(A.con).filter(([k])=>k.startsWith(grow.c+'|')).sort((a,b)=>b[1]-a[1]);
+    if(cs.length){const[k,v]=cs[0];if(v>=grow.v*.4)growWhy=`${v>=grow.v*.7?'casi todo fue':'sobre todo'} ${k.split('|')[1]} (${money(Math.round(v))})`}}
+  const tips=[];
+  if(A.rate!=null&&A.rate<10){const cut=grow?Math.round(grow.d):0;tips.push(`Ahorraste ${Math.round(A.rate)}% de lo que entró. Lo sano es <b>10–20%</b>.${cut?` Si ${esc(grow.c)} vuelve a lo del mes pasado, ahorrarías <b>${esc(money(cut))}</b> más.`:''}`)}
+  if(grow&&grow.pv>0&&grow.d/grow.pv>=.2)tips.push(`Ponle un límite de <b>${esc(money(Math.round(grow.pv/50)*50||grow.pv))}</b> a ${esc(grow.c)} el próximo mes (lo que gastaste el mes anterior). Lo puedes poner en Ajustes.`);
+  if(A.out>0&&A.ant/A.out>=.1)tips.push(`Tus gastos hormiga sumaron <b>${esc(money(Math.round(A.ant)))}</b> (${Math.round(A.ant/A.out*100)}% del mes). A ese ritmo son <b>${esc(money(Math.round(A.ant*12)))}</b> al año.`);
+  if(A.rate!=null&&A.rate>=20)tips.push(`Buen mes: ahorraste <b>${Math.round(A.rate)}%</b>. Si no tienes fondo de emergencia completo, mándalo ahí; si ya lo tienes, a tus inversiones.`);
+  if(!tips.length&&A.out>0)tips.push(`Mes estable. Revisa ${top[0]?esc(top[0][0]):'tu categoría más grande'}: es donde un pequeño recorte rinde más.`);
+  return{A,B,top,grow,growWhy,tips};
+}
+function summaryHTML(key){
+  const{A,B,top,grow,growWhy,tips}=monthSummary(key);
+  if(!A.n)return`<p class="subt">No hay movimientos en ${esc(monthName(key))}.</p>`;
+  const dOut=B.out>0?(A.out/B.out-1)*100:null;
+  let h=`<div class="sumrow"><span>Entró</span><b>${esc(money(Math.round(A.inc)))}</b></div>
+   <div class="sumrow"><span>Gastaste</span><b>${esc(money(Math.round(A.out)))}${dOut!=null?` <small class="${dOut>0?'dn':'up'}">${esc(pct(dOut))}</small>`:''}</b></div>
+   <div class="sumrow"><span>Ahorraste</span><b class="${A.save>=0?'up':'dn'}">${esc(money(Math.round(A.save)))}${A.rate!=null?` · ${Math.round(A.rate)}%`:''}</b></div>`;
+  if(B.n)h+=`<div class="sumrow"><span>vs ${esc(monthName(B.key))}</span><b>${B.rate!=null&&A.rate!=null?(A.rate>=B.rate?'ahorraste más':'ahorraste menos'):'—'}</b></div>`;
+  if(top.length)h+=`<p class="subt" style="margin-top:12px"><b>Top categorías:</b> ${top.map(([c,v])=>`${esc(c)} ${esc(money(Math.round(v)))} (${Math.round(v/A.out*100)}%)`).join(' · ')}</p>`;
+  if(grow)h+=`<p class="subt" style="margin-top:6px"><b>Lo que más creció:</b> ${esc(grow.c)} ${grow.pv>0?`subió ${esc(pct(grow.d/grow.pv*100))} (+${esc(money(Math.round(grow.d)))})`:`(nuevo: ${esc(money(Math.round(grow.v)))})`}${growWhy?'; '+esc(growWhy):''}.</p>`;
+  h+=tips.slice(0,2).map(t=>`<div class="tip">${t}</div>`).join('');
+  if(key===ym(TODAY()))h+=`<p class="note">Mes en curso: se compara contra todo ${esc(monthName(B.key))}, así que las cifras cambiarán.</p>`;
+  return h;
+}
+function summarySheet(key){
+  openSheet(`<h3>Resumen de ${esc(monthName(key))}</h3>${summaryHTML(key)}<div class="acts"><button class="sec" id="can">Cerrar</button></div>`,()=>{bindCancel()});
+}
+function renderSumCard(){
+  const t=TODAY(),pk=prevKey(ym(t));let seen='';try{seen=localStorage.getItem(KEY+'.sum')||''}catch(e){}
+  const show=t.getDate()<=10&&seen!==pk&&monthStats(pk).n>0;
+  $('#sumcard').innerHTML=show?`<div class="card"><div class="wh"><span class="ic" style="background:var(--ok)"><svg viewBox="0 0 24 24"><path d="M4 19h16M7 15l3-4 3 2 4-6"/></svg></span><span class="lab">Resumen de ${esc(monthName(pk))}</span><button class="lnk end" id="sumx">Ocultar</button></div>${summaryHTML(pk)}</div>`:'';
+  if(show)$('#sumx').onclick=()=>{try{localStorage.setItem(KEY+'.sum',pk)}catch(e){}renderSumCard()};
+}
+
+/* ---------- import from Siri (iCloud text file) ---------- */
+const lineKey=l=>{let h=0;for(const c of l)h=(h*31+c.charCodeAt(0))|0;return l.length+':'+h};
+function parseSiriFile(text){
+  const done=new Set((S.cfg.get('imp')||{}).keys||[]);
+  const out=[];
+  for(let raw of text.split(/\r?\n/)){
+    const line=raw.trim();if(!line)continue;const k=lineKey(line);if(done.has(k))continue;
+    const m=line.match(/^(\d{4}-\d{2}-\d{2})(?:[ T]+(\d{1,2}:\d{2}))?\s*[|·-]\s*(.+)$/);
+    const body=m?m[3]:line,base=m?parseD(m[1]):TODAY();
+    const p=parseQuick(body);if(!p)continue;
+    const off=daysBetween(TODAY(),parseD(p.date));p.date=ymd(addDays(base,off));
+    out.push({k,line,p});
+  }
+  return out;
+}
+function importSheet(list){
+  if(!list.length){toast('No hay gastos nuevos en ese archivo.');return}
+  openSheet(`<h3>Importar de Siri</h3><p class="note" style="margin:0 0 6px">Revisa y desmarca lo que no quieras guardar. Toca uno para corregirlo después en Movimientos.</p>
+   ${list.map((x,i)=>{const p=x.p,ok=!!p.amount;return`<label class="imp"><input type="checkbox" data-i="${i}" ${ok?'checked':''} ${ok?'':'disabled'}><span><p>${ok?`${p.type==='ingreso'?'+':''}${esc(money(p.amount))} · `:'<b style="color:var(--rose)">sin monto</b> · '}${esc(p.type==='transfer'?'Pago '+accName(p.to):p.concept)}</p><p>${esc(p.type==='transfer'?accName(p.acc)+' → '+accName(p.to):p.cat+' · '+accName(p.acc))} · ${esc(fmtShort(parseD(p.date)))}</p></span></label>`}).join('')}
+   <div class="acts"><button class="sec" id="can">Cancelar</button><button class="pri" id="ok">Guardar</button></div>`,()=>{
+    bindCancel();
+    $('#ok').onclick=()=>{
+      let n=0;sheet.querySelectorAll('input[data-i]').forEach(c=>{if(c.checked){const p=list[+c.dataset.i].p;store.set('tx',{id:uid(),...p,ts:Date.now()+n});n++}});
+      const prev=(S.cfg.get('imp')||{}).keys||[];
+      store.set('cfg',{id:'imp',keys:[...prev,...list.map(x=>x.k)].slice(-3000)});
+      closeSheet();toast(n?`${n} movimiento${n>1?'s':''} importado${n>1?'s':''}`:'Listo, nada que guardar');
+    };
+  });
+}
+function siriHelpSheet(){
+  openSheet(`<h3>Anotar con Siri</h3>
+   <p class="note" style="margin:0">Crea este atajo una vez en la app <b style="color:var(--ink)">Atajos</b> de tu iPhone:</p>
+   <ol class="steps">
+    <li>Toca <code>+</code> y ponle de nombre <code>Anotar gasto</code>.</li>
+    <li>Agrega <code>Dictar texto</code> (idioma: Español México).</li>
+    <li>Agrega <code>Fecha actual</code> y luego <code>Formatear fecha</code> → Personalizado: <code>yyyy-MM-dd HH:mm</code>.</li>
+    <li>Agrega <code>Texto</code> y escribe: <code>[Fecha formateada] | [Texto dictado]</code> (inserta las variables tocando el campo).</li>
+    <li>Agrega <code>Añadir a archivo de texto</code>: archivo <code>finanzas.txt</code> en la carpeta Atajos de iCloud Drive, en una línea nueva.</li>
+    <li>Opcional: <code>Mostrar notificación</code> con el texto dictado, para confirmar.</li>
+   </ol>
+   <p class="note">Úsalo diciendo <b style="color:var(--ink)">«Oye Siri, anotar gasto»</b> y luego «150 tacos BBVA». Funciona hasta con el iPhone bloqueado.</p>
+   <p class="note">En la app: Anotar → <b style="color:var(--ink)">Importar de Siri</b> → elige <b style="color:var(--ink)">iCloud Drive › Atajos › finanzas.txt</b>. La app recuerda qué ya importó: nunca duplica y no tienes que borrar el archivo.</p>
+   <div class="acts"><button class="sec" id="can">Cerrar</button><button class="pri" id="ok">Elegir archivo</button></div>`,()=>{
+    bindCancel();$('#ok').onclick=()=>{$('#impf').click()};
+  });
+}
+$('#impsiri').addEventListener('click',()=>{closeCap();let seen=false;try{seen=!!localStorage.getItem(KEY+'.siri')}catch(e){}
+  if(!seen){try{localStorage.setItem(KEY+'.siri','1')}catch(e){}setTimeout(siriHelpSheet,300)}else $('#impf').click()});
+$('#impf').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;closeSheet();
+  const r=new FileReader();r.onload=()=>setTimeout(()=>importSheet(parseSiriFile(String(r.result||''))),350);r.readAsText(f)});
+$('#msum').onclick=()=>summarySheet(ym(cur));
 
 /* ---------- sheets ---------- */
 const scrim=$('#scrim'),sheet=$('#sheet');
@@ -999,8 +1123,8 @@ function budgetSheet(){
    <label>Límite por categoría (te aviso al 80% y al 100%)</label>
    ${CATS_OUT.map(([c],i)=>`<div class="budg"><span>${esc(c)}</span><input class="f" id="bc${i}" inputmode="decimal" value="${(C.cats||{})[c]||''}" placeholder="—" aria-label="Límite ${esc(c)}"></div>`).join('')}
    <p class="note">El límite semanal no cuenta gastos fijos ni mensualidades a meses.</p>
-   <div class="btns"><button id="bkopen">Respaldo y exportar</button></div>${acts(true)}`,()=>{
-    bindCancel();$('#bkopen').onclick=()=>{closeSheet();setTimeout(backupSheet,350)};
+   <div class="btns"><button id="bkopen">Respaldo y exportar</button><button id="siriopen">Cómo anotar con Siri</button></div>${acts(true)}`,()=>{
+    bindCancel();$('#bkopen').onclick=()=>{closeSheet();setTimeout(backupSheet,350)};$('#siriopen').onclick=()=>{closeSheet();setTimeout(siriHelpSheet,350)};
     $('#ok').onclick=()=>{const cats={};CATS_OUT.forEach(([c],i)=>{const v=num($('#bc'+i).value);if(v>0)cats[c]=v});
       store.set('cfg',{...C,id:'main',name:$('#bn').value.trim(),month:num($('#bm').value),week:num($('#bw').value),ant:num($('#bh').value)||100,cats});closeSheet()};
   });
@@ -1034,7 +1158,7 @@ function backupSheet(){
   let last='';try{last=localStorage.getItem(KEY+'.bk')||''}catch(e){}
   openSheet(`<h3>Respaldo y exportar</h3>
    <p class="note">Tus datos se guardan solo en este iPhone. Si borras la app o cambias de teléfono, se pierden sin respaldo. Guárdalo en Archivos o en iCloud Drive.</p>
-   <p class="note">Versión 8 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
+   <p class="note">Versión 9 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
    <div class="btns" style="flex-direction:column"><button class="p" id="bk1">Descargar respaldo</button><button id="bk2">Restaurar desde respaldo</button><button id="bk3">Exportar a Excel (CSV)</button></div>
    <input type="file" id="bkf" accept=".json,application/json" class="hide">
    <div class="acts"><button class="sec" id="can">Cerrar</button></div>`,()=>{
