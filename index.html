@@ -372,6 +372,7 @@ const KWMAP={};for(const[c,w]of Object.entries(KW))for(const k of w.split(' '))K
 // spoken "received money" verbs: they mark an income and give it a name when nothing else is said
 const INCOME_VERBS={'me pagaron':'Pago recibido','me depositaron':'Depósito','me depositan':'Depósito','me transfirieron':'Transferencia','me mandaron':'Transferencia','me pasaron':'Transferencia','me cayo':'Depósito','me cayeron':'Depósito','me dieron':'Dinero recibido','me regalaron':'Regalo recibido','recibi':'Dinero recibido','me regresaron':'Reembolso','me devolvieron':'Reembolso','gane':'Ganancia','cobre':'Cobro'};
 const INCOME_WORDS=['ingreso','sueldo','salario','nomina','quincena','beca','mesada','vendi','venta','reembolso',...Object.keys(INCOME_VERBS)];
+const MOVE_WORDS={retiro:['saque','retire','retiro','sacar'],deposito:['deposite','deposito','depositar'],trans:['transferi','transfiero','movi','pase']};
 const PAY_WORDS=['pague la','pague a','pago a','pago de','pago la','abone','abono','pagar la','pague mi','pago mi','pague tarjeta','pago tarjeta','pague'];
 const FILL=new Set(['con','en','de','del','la','el','los','las','por','para','tarjeta','tdc','tdd','credito','debito','pague','pago','compre','gaste','hoy','ayer','antier','anteayer','mi','un','una','y','al','a','pesos','peso','me','fue','fueron','desde','use','usando','mis']);
 const TYPES={efectivo:'Efectivo',debito:'Débito',credito:'Crédito',vales:'Vales'};
@@ -396,6 +397,14 @@ const accList=()=>[cashDoc(),...[...S.acc.values()].filter(a=>a.id!=='cash').sor
 const accById=id=>id==='cash'?cashDoc():S.acc.get(id);
 const accName=id=>accById(id)?.name||'—';
 const isCredit=id=>accById(id)?.type==='credito';
+// a transfer is a card payment when it lands on a credit card; otherwise money just changes place
+function moveInfo(from,to){
+  if(isCredit(to))return{cat:'Pago',concept:'Pago '+accName(to),label:'Pago de tarjeta'};
+  if(isCredit(from))return{cat:'Transferencia',concept:'Disposición de efectivo '+accName(from),label:'Disposición'};
+  if(to==='cash')return{cat:'Transferencia',concept:'Retiro de '+accName(from),label:'Retiro'};
+  if(from==='cash')return{cat:'Transferencia',concept:'Depósito a '+accName(to),label:'Depósito'};
+  return{cat:'Transferencia',concept:'Transferencia a '+accName(to),label:'Transferencia'};
+}
 function lastAcc(){try{const a=localStorage.getItem('fin.lastAcc');if(a&&accById(a))return a}catch(e){}return 'cash'}
 function rememberAcc(a){try{localStorage.setItem('fin.lastAcc',a)}catch(e){}}
 const defaultFrom=()=>{const d=accList().find(a=>a.type==='debito');return d?d.id:'cash'};
@@ -428,7 +437,8 @@ function cardState(c){
   const txs=[...S.tx.values()];
   const charges=(a,b)=>txs.filter(x=>x.acc===c.id&&x.type==='gasto'&&x.date>a&&x.date<=b&&after(c,x)).reduce((s,x)=>s+x.amount,0)
     +msiInstallments(a,b,c.id).reduce((s,x)=>s+msiAmt(x.m,x.i),0)
-    -txs.filter(x=>x.acc===c.id&&x.type==='ingreso'&&x.date>a&&x.date<=b&&after(c,x)).reduce((s,x)=>s+x.amount,0);
+    -txs.filter(x=>x.acc===c.id&&x.type==='ingreso'&&x.date>a&&x.date<=b&&after(c,x)).reduce((s,x)=>s+x.amount,0)
+    +txs.filter(x=>x.type==='transfer'&&x.acc===c.id&&x.date>a&&x.date<=b&&after(c,x)).reduce((s,x)=>s+x.amount,0);
   const pays=(a,b)=>txs.filter(x=>x.type==='transfer'&&x.to===c.id&&x.date>a&&x.date<=b&&after(c,x)).reduce((s,x)=>s+x.amount,0);
   // used credit
   let used=(c.initBal||0);
@@ -510,7 +520,8 @@ function parseQuick(raw){
   let amount=null;
   if(m){amount=parseFloat(m[1].replace(/,/g,''));if(m[2])amount*=1000;s=s.replace(m[0],' ')}
   let hits=findAccounts(s);
-  // drop accounts whose word is inside another matched account's name
+  // drop accounts whose word is inside another matched account's name ("bbva" inside "bbva debito")
+  hits=hits.filter(h=>!hits.some(o=>o!==h&&(o.len||0)>(h.len||0)&&h.pos>=o.pos&&h.pos<o.pos+(o.len||0)+1));
   let acc=null,to=null;
   const credHit=hits.find(h=>isCredit(h.id));
   const payIntent=PAY_WORDS.some(w=>s.includes(' '+w+' '));
@@ -520,6 +531,19 @@ function parseQuick(raw){
     type='transfer';to=credHit.id;
     const other=hits.find(h=>h.id!==credHit.id);acc=other?other.id:defaultFrom();
     return{type,amount,concept:'Pago '+accName(to),cat:'Pago',acc,to,date:ymd(d)};
+  }
+  // "saqué 500 de bbva débito", "deposité 1000 en nu", "transferí 300 de bbva débito a nu"
+  if(type==='gasto'){
+    const kind=Object.keys(MOVE_WORDS).find(k=>MOVE_WORDS[k].some(w=>words.includes(w)));
+    const rest=kind?words.filter(w=>!MOVE_WORDS[kind].includes(w)):words;
+    if(kind&&rest.length===0){
+      const byPos=[...hits].sort((a,b)=>a.pos-b.pos).map(h=>h.id);
+      if(byPos.length>=2){acc=byPos[0];to=byPos[1]}
+      else if(kind==='retiro'){acc=byPos[0]&&byPos[0]!=='cash'?byPos[0]:defaultFrom();to='cash'}
+      else if(kind==='deposito'){acc='cash';to=byPos[0]&&byPos[0]!=='cash'?byPos[0]:defaultFrom()}
+      if(to&&acc&&to!==acc){const mi=moveInfo(acc,to);return{type:'transfer',amount,concept:mi.concept,cat:mi.cat,acc,to,date:ymd(d)}}
+      acc=null;to=null;
+    }
   }
   acc=hits[0]?.id||null;
   const origWords=raw.replace(/[+$.,]/g,' ').split(/\s+/).filter(w=>w&&words.includes(norm(w)));
@@ -543,7 +567,7 @@ function preview(){
   const day=p.date===ymd(TODAY())?'Hoy':p.date===ymd(addDays(TODAY(),-1))?'Ayer':fmtDay(p.date);
   const cls=p.type==='ingreso'?'g':p.type==='transfer'?'t':'a';
   $('#pv').innerHTML=(p.amount?`<span class="${cls}">${p.type==='ingreso'?'+':''}${esc(money(p.amount))}</span>`:'<span>falta el monto</span>')+
-    (p.type==='transfer'?`<span>Pago de tarjeta</span><span>${esc(accName(p.acc))} → ${esc(accName(p.to))}</span>`:`<span>${esc(p.concept)}</span><span>${esc(p.cat)}</span><span>${esc(accName(p.acc))}</span>`)+`<span>${esc(day)}</span>`;
+    (p.type==='transfer'?`<span>${esc(moveInfo(p.acc,p.to).label)}</span><span>${esc(accName(p.acc))} → ${esc(accName(p.to))}</span>`:`<span>${esc(p.concept)}</span><span>${esc(p.cat)}</span><span>${esc(accName(p.acc))}</span>`)+`<span>${esc(day)}</span>`;
 }
 $('#q').addEventListener('input',preview);
 $('#qf').addEventListener('submit',e=>{
@@ -555,7 +579,7 @@ $('#qf').addEventListener('submit',e=>{
   store.set('tx',t);if(t.type!=='transfer')rememberAcc(t.acc);
   $('#q').value='';preview();closeCap();
   const d=parseD(t.date);if(ym(d)!==ym(cur)){cur=new Date(d.getFullYear(),d.getMonth(),1);render()}
-  toast(`${t.type==='ingreso'?'Ingreso':t.type==='transfer'?'Pago':'Gasto'} guardado: ${money(t.amount)}`,()=>store.del('tx',t.id));
+  toast(`${t.type==='ingreso'?'Ingreso':t.type==='transfer'?moveInfo(t.acc,t.to).label:'Gasto'} guardado: ${money(t.amount)}`,()=>store.del('tx',t.id));
 });
 $('#qmore').addEventListener('click',()=>{const p=parseQuick($('#q').value);closeCap();txSheet(p?{...p}:null,true)});
 function openCap(){$('#cap').classList.add('on');$('#cscrim').classList.add('on');$('#q').focus();preview()}
@@ -702,7 +726,7 @@ function render(){
 function txRow(t){
   const tr=t.type==='transfer';
   const sub=tr?`${accName(t.acc)} → ${accName(t.to)}`:`${t.cat} · ${accName(t.acc)}${t.rec?' · fijo':''}${t.virt?' · meses sin intereses':''}`;
-  return`<button class="tx" ${t.virt?`data-msi="${esc(t.virt)}"`:`data-id="${esc(t.id)}"`}><span class="dot" style="background:${tr?COL.Pago:COL[t.cat]||'#9c8fa8'}">${esc(tr?'P':(t.cat||'?')[0])}</span><span><p>${esc(t.concept)}</p><p>${esc(sub)}</p></span><b class="${t.type==='ingreso'?'in':tr?'tr':''}">${t.type==='ingreso'?'+':tr?'':'-'}${esc(money(t.amount))}</b></button>`;
+  return`<button class="tx" ${t.virt?`data-msi="${esc(t.virt)}"`:`data-id="${esc(t.id)}"`}><span class="dot" style="background:${tr?COL.Pago:COL[t.cat]||'#9c8fa8'}">${esc(tr?(isCredit(t.to)?'P':'⇄'):(t.cat||'?')[0])}</span><span><p>${esc(t.concept)}</p><p>${esc(sub)}</p></span><b class="${t.type==='ingreso'?'in':tr?'tr':''}">${t.type==='ingreso'?'+':tr?'':'-'}${esc(money(t.amount))}</b></button>`;
 }
 function renderSummaries(){
   const t=TODAY();
@@ -935,7 +959,7 @@ function parseSiriFile(text){
 function importSheet(list){
   if(!list.length){toast('No hay gastos nuevos en ese archivo.');return}
   openSheet(`<h3>Importar de Siri</h3><p class="note" style="margin:0 0 6px">Revisa y desmarca lo que no quieras guardar. Toca uno para corregirlo después en Movimientos.</p>
-   ${list.map((x,i)=>{const p=x.p,ok=!!p.amount;return`<label class="imp"><input type="checkbox" data-i="${i}" ${ok?'checked':''} ${ok?'':'disabled'}><span><p>${ok?`${p.type==='ingreso'?'+':''}${esc(money(p.amount))} · `:'<b style="color:var(--rose)">sin monto</b> · '}${esc(p.type==='transfer'?'Pago '+accName(p.to):p.concept)}</p><p>${esc(p.type==='transfer'?accName(p.acc)+' → '+accName(p.to):p.cat+' · '+accName(p.acc))} · ${esc(fmtShort(parseD(p.date)))}</p></span></label>`}).join('')}
+   ${list.map((x,i)=>{const p=x.p,ok=!!p.amount;return`<label class="imp"><input type="checkbox" data-i="${i}" ${ok?'checked':''} ${ok?'':'disabled'}><span><p>${ok?`${p.type==='ingreso'?'+':''}${esc(money(p.amount))} · `:'<b style="color:var(--rose)">sin monto</b> · '}${esc(p.concept)}</p><p>${esc(p.type==='transfer'?accName(p.acc)+' → '+accName(p.to):p.cat+' · '+accName(p.acc))} · ${esc(fmtShort(parseD(p.date)))}</p></span></label>`}).join('')}
    <div class="acts"><button class="sec" id="can">Cancelar</button><button class="pri" id="ok">Guardar</button></div>`,()=>{
     bindCancel();
     $('#ok').onclick=()=>{
@@ -994,27 +1018,34 @@ function txSheet(t,isNew){
   t=t||{type:'gasto',amount:null,concept:'',cat:'Otros',acc:lastAcc(),date:ymd(TODAY())};
   let type=t.type;
   openSheet(`<h3>${isNew?'Nuevo movimiento':'Editar movimiento'}</h3>
-   <div class="seg" id="seg"><button data-t="gasto">Gasto</button><button data-t="ingreso">Ingreso</button><button data-t="transfer">Pago tarjeta</button></div>
+   <div class="seg" id="seg"><button data-t="gasto">Gasto</button><button data-t="ingreso">Ingreso</button><button data-t="transfer">Mover dinero</button></div>
    <label for="fa">Monto</label><input class="f amt" id="fa" inputmode="decimal" value="${t.amount??''}" placeholder="0">
    <div id="nt"><label for="fn">Concepto</label><input class="f" id="fn" value="${esc(t.type==='transfer'?'':t.concept)}" placeholder="Tacos, Uber, renta…"></div>
    <div class="two"><div id="cw"><label for="fc">Categoría</label><select class="f" id="fc"></select></div>
    <div><label for="fp" id="fpl">Forma de pago</label><select class="f" id="fp">${accOpts(t.acc)}</select></div>
-   <div id="tw"><label for="ft">Tarjeta que pagas</label><select class="f" id="ft">${accOpts(t.to,a=>a.type==='credito')}</select></div></div>
+   <div id="tw"><label for="ft">Hacia</label><select class="f" id="ft">${accOpts(t.to)}</select></div></div>
    <label for="fd">Fecha</label><input class="f" type="date" id="fd" value="${esc(t.date)}">
-   <p class="note" id="trn">Pagar tu tarjeta no es un gasto: es mover dinero de tu cuenta a la tarjeta. Tus compras ya se contaron como gasto el día que las hiciste.</p>
+   <p class="note" id="trn"></p>
    ${t.rec?'<p class="note">Este movimiento lo creó un gasto fijo. Si lo borras, ese mes no se vuelve a crear.</p>':''}
    ${acts(isNew)}`,()=>{
     const setT=v=>{type=v;sheet.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.t===v));const tr=v==='transfer';
       $('#nt').classList.toggle('hide',tr);$('#cw').classList.toggle('hide',tr);$('#tw').classList.toggle('hide',!tr);$('#trn').classList.toggle('hide',!tr);
-      $('#fpl').textContent=tr?'Pagas desde':'Forma de pago';
+      $('#fpl').textContent=tr?'Desde':'Forma de pago';
+      if(tr&&(!$('#ft').value||$('#ft').value===$('#fp').value)){const o=[...$('#ft').options].find(o=>o.value!==$('#fp').value);if(o)$('#ft').value=o.value}
+      if(tr)trNote();
       if(!tr)$('#fc').innerHTML=catOpts(v,t.cat)};
+    const trNote=()=>{const f=$('#fp').value,to=$('#ft').value;
+      $('#trn').textContent=f===to?'Elige dos cuentas distintas.':isCredit(to)?'Pagar tu tarjeta no es un gasto: es mover dinero de tu cuenta a la tarjeta. Tus compras ya se contaron como gasto el día que las hiciste.'
+        :isCredit(f)?'Ojo: sacar efectivo con tarjeta de crédito cobra comisión e intereses desde el primer día, aunque pagues a tiempo. Se suma a lo que debes de la tarjeta.'
+        :'No es gasto ni ingreso: el dinero solo cambia de lugar. Se resta de una cuenta y se suma a la otra.'};
+    $('#fp').addEventListener('change',()=>{if(type==='transfer')trNote()});$('#ft').onchange=trNote;
     sheet.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>setT(b.dataset.t));
     setT(type);bindCancel();
     $('#ok').onclick=()=>{
       const amount=num($('#fa').value);
       if(!(amount>0)){$('#fa').focus();return}
       const n={...t,id:t.id||uid(),type,amount,acc:$('#fp').value,date:$('#fd').value||ymd(TODAY()),ts:t.ts||Date.now()};
-      if(type==='transfer'){const to=$('#ft').value;if(!to){toast('Primero agrega una tarjeta de crédito en Tarjetas.');return}if(to===n.acc){$('#fp').focus();return}n.to=to;n.cat='Pago';n.concept='Pago '+accName(to)}
+      if(type==='transfer'){const to=$('#ft').value;if(!to||to===n.acc){toast(accList().length<2?'Primero agrega otra cuenta en Tarjetas.':'Elige dos cuentas distintas.');return}n.to=to;const mi=moveInfo(n.acc,to);n.cat=mi.cat;n.concept=mi.concept}
       else{delete n.to;n.cat=$('#fc').value;n.concept=$('#fn').value.trim()||n.cat;rememberAcc(n.acc)}
       store.set('tx',n);closeSheet();
       if(isNew){$('#q').value='';preview()}
@@ -1199,7 +1230,7 @@ function backupSheet(){
   let last='';try{last=localStorage.getItem(KEY+'.bk')||''}catch(e){}
   openSheet(`<h3>Respaldo y exportar</h3>
    <p class="note">Tus datos se guardan solo en este iPhone. Si borras la app o cambias de teléfono, se pierden sin respaldo. Guárdalo en Archivos o en iCloud Drive.</p>
-   <p class="note">Versión 14 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
+   <p class="note">Versión 15 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
    <div class="btns" style="flex-direction:column"><button class="p" id="bk1">Descargar respaldo</button><button id="bk2">Restaurar desde respaldo</button><button id="bk3">Exportar a Excel (CSV)</button></div>
    <input type="file" id="bkf" accept=".json,application/json" class="hide">
    <div class="acts"><button class="sec" id="can">Cerrar</button></div>`,()=>{
@@ -1225,7 +1256,7 @@ function icsFor(id){
 }
 function exportCSV(){
   const rows=[['Fecha','Tipo','Concepto','Categoría','Forma de pago','Hacia','Monto']];
-  [...S.tx.values()].sort((a,b)=>a.date.localeCompare(b.date)).forEach(t=>rows.push([t.date,t.type==='transfer'?'Pago tarjeta':t.type==='ingreso'?'Ingreso':'Gasto',t.concept,t.cat,accName(t.acc),t.to?accName(t.to):'',(t.type==='gasto'?-1:1)*t.amount]));
+  [...S.tx.values()].sort((a,b)=>a.date.localeCompare(b.date)).forEach(t=>rows.push([t.date,t.type==='transfer'?moveInfo(t.acc,t.to).label:t.type==='ingreso'?'Ingreso':'Gasto',t.concept,t.cat,accName(t.acc),t.to?accName(t.to):'',(t.type==='gasto'?-1:1)*t.amount]));
   const csv='﻿'+rows.map(r=>r.map(v=>{v=String(v??'');if(/^[=+\-@]/.test(v)&&isNaN(Number(v)))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\r\n');
   save('mis-finanzas-'+ymd(TODAY())+'.csv',csv,'text/csv');
 }
