@@ -39,6 +39,13 @@ a{color:inherit;text-decoration:none}
 .vh h1 small{font:500 16px -apple-system,system-ui,sans-serif;color:var(--mut);margin-left:6px}
 .vh h1 small::first-letter{text-transform:uppercase}
 /* cards / widgets */
+.wsplit{display:flex;gap:2px;height:14px;margin:6px 0 14px}
+.wsplit i{display:block;height:100%;min-width:3px;transition:opacity .2s}
+.wsplit i:first-child{border-radius:4px 0 0 4px}.wsplit i:last-child{border-radius:0 4px 4px 0}.wsplit i:only-child{border-radius:4px}
+.wsplit.spot i:not(.on),.wcats.spot .wc:not(.on){opacity:.35}
+.wc{display:grid;grid-template-columns:12px minmax(0,1fr) auto 44px;gap:10px;align-items:center;width:100%;background:none;border:0;padding:9px 0;border-top:1px solid var(--line);color:var(--ink);font-size:15px;text-align:left;transition:opacity .2s}
+.wc:first-child{border-top:0}.wc s{width:12px;height:12px;border-radius:3px;text-decoration:none}
+.wc b{font-weight:600}.wc small{color:var(--mut);font-size:13px;text-align:right}
 .card{display:block;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin-bottom:14px}
 .wh{display:flex;align-items:center;gap:12px;margin-bottom:14px;min-height:44px}
 .ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;flex:none}
@@ -256,6 +263,11 @@ h2 small{font-weight:500;font-size:14px;color:var(--mut)}
       <p class="subt" id="wtxt"></p>
       <div class="bar" id="wbarw"><i id="wbar" style="width:0"></i></div>
       <div class="week" id="week"></div>
+    </div>
+    <div class="card">
+      <div class="wh"><span class="ic" style="background:var(--gold)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16M4 15h16"/><rect x="3" y="5" width="18" height="14" rx="3"/></svg></span><span class="lab">Categorías de la semana</span><span class="end subt" id="wcn"></span></div>
+      <div class="wsplit" id="wsplit" role="img"></div>
+      <div class="wcats" id="wcats"></div>
     </div>
     <div class="card">
       <div class="wh"><span class="ic" style="background:var(--rose)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg></span><span class="lab">En qué se fue</span><span class="end subt" id="catn"></span></div>
@@ -698,6 +710,19 @@ function render(){
   $('#wtxt').innerHTML=wtxt;
   $('#wbarw').classList.toggle('hide',!(C.week>0));
   if(C.week>0){const p=wtot/C.week*100;$('#wbar').style.width=Math.min(100,p)+'%';$('#wbar').className=p>=100?'':p>=80?'w':'ok'}
+  // week by category: top 3 in the validated hues, the rest in gray, every category listed
+  {const wby={};for(const t of wk)if(t.date>=ymd(mon)&&t.date<=ymd(now))wby[t.cat]=(wby[t.cat]||0)+t.amount;
+   const rows=Object.entries(wby).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),tot=rows.reduce((a,x)=>a+x[1],0);
+   const HUE=['#338ced','#e76624','#00a888'],REST='#66708a';
+   const segs=rows.slice(0,3).map(([c,v],i)=>({c,v,col:HUE[i]}));const rest=rows.slice(3).reduce((a,x)=>a+x[1],0);
+   if(rest>0)segs.push({c:'Lo demás',v:rest,col:REST});
+   const pc=v=>Math.round(v/Math.max(tot,1)*100)+'%';
+   $('#wcn').textContent=rows.length?money(tot):'';
+   $('#wsplit').classList.remove('spot');$('#wcats').classList.remove('spot');
+   $('#wsplit').setAttribute('aria-label',rows.map(([c,v])=>c+' '+pc(v)).join(', '));
+   $('#wsplit').innerHTML=segs.map(x=>`<i data-k="${esc(x.c)}" style="flex:${x.v} 1 0;background:${x.col}" title="${esc(x.c)} · ${esc(money(x.v))} · ${pc(x.v)}"></i>`).join('');
+   $('#wsplit').classList.toggle('hide',!rows.length);
+   $('#wcats').innerHTML=rows.length?rows.map(([c,v],i)=>`<button class="wc" data-k="${esc(i<3?c:'Lo demás')}"><s style="background:${i<3?HUE[i]:REST}"></s><span>${esc(c)}</span><b>${esc(money(v))}</b><small>${pc(v)}</small></button>`).join(''):'<div class="empty">Aún no hay gastos esta semana.</div>';}
   // categories
   const cs=Object.entries(by).sort((a,b)=>b[1]-a[1]);const lims=C.cats||{};
   const mx=Math.max(1,...cs.map(x=>x[1]),...cs.map(([c])=>lims[c]||0));
@@ -1241,7 +1266,7 @@ function backupSheet(){
   let last='';try{last=localStorage.getItem(KEY+'.bk')||''}catch(e){}
   openSheet(`<h3>Respaldo y exportar</h3>
    <p class="note">Tus datos se guardan solo en este iPhone. Si borras la app o cambias de teléfono, se pierden sin respaldo. Guárdalo en Archivos o en iCloud Drive.</p>
-   <p class="note">Versión 17 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
+   <p class="note">Versión 18 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
    <div class="btns" style="flex-direction:column"><button class="p" id="bk1">Descargar respaldo</button><button id="bk2">Restaurar desde respaldo</button><button id="bk3">Exportar a Excel (CSV)</button></div>
    <input type="file" id="bkf" accept=".json,application/json" class="hide">
    <div class="acts"><button class="sec" id="can">Cerrar</button></div>`,()=>{
@@ -1296,7 +1321,11 @@ $('#addgoal').onclick=()=>goalSheet(null);
 $('#addinv').onclick=()=>invSheet(null);
 $('#adddebt').onclick=()=>debtSheet(null);
 $('#addrec').onclick=()=>recSheet(null);
-$('#openbud').onclick=budgetSheet;$('#gear').onclick=budgetSheet;
+$('#openbud').onclick=budgetSheet;
+{const spot=k=>{const on=$('#wsplit').classList.contains('spot')&&$('#wsplit').dataset.k===k;
+  for(const box of [$('#wsplit'),$('#wcats')]){box.classList.toggle('spot',!on);box.dataset.k=on?'':k;box.querySelectorAll('[data-k]').forEach(e=>e.classList.toggle('on',!on&&e.dataset.k===k))}};
+ $('#wsplit').addEventListener('click',e=>{const i=e.target.closest('i[data-k]');if(i)spot(i.dataset.k)});
+ $('#wcats').addEventListener('click',e=>{const b=e.target.closest('.wc');if(b){e.stopPropagation();spot(b.dataset.k)}});}$('#gear').onclick=budgetSheet;
 $('#export').onclick=backupSheet;
 $('#prev').onclick=()=>{cur=new Date(cur.getFullYear(),cur.getMonth()-1,1);render()};
 $('#next').onclick=()=>{cur=new Date(cur.getFullYear(),cur.getMonth()+1,1);render()};
