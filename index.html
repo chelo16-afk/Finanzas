@@ -467,11 +467,13 @@ const cfg=()=>S.cfg.get('main')||{id:'main',week:0,month:0,cats:{},ant:100};
 /* ---------- accounts ---------- */
 const cashDoc=()=>({name:'Efectivo',type:'efectivo',initBal:0,...(S.acc.get('cash')||{}),id:'cash'});
 const accList=()=>[cashDoc(),...[...S.acc.values()].filter(a=>a.id!=='cash').sort((a,b)=>a.name.localeCompare(b.name))];
-const accById=id=>id==='cash'?cashDoc():S.acc.get(id);
+const accById=id=>id==='cash'?cashDoc():id==='inv'?{id:'inv',name:'Inversiones',type:'inv'}:S.acc.get(id);
 const accName=id=>accById(id)?.name||'—';
 const isCredit=id=>accById(id)?.type==='credito';
 // a transfer is a card payment when it lands on a credit card; otherwise money just changes place
 function moveInfo(from,to){
+  if(to==='inv')return{cat:'Inversión',concept:'Compra de inversión',label:'Inversión'};
+  if(from==='inv')return{cat:'Inversión',concept:'Venta de inversión',label:'Venta de inversión'};
   if(isCredit(to))return{cat:'Pago',concept:'Pago '+accName(to),label:'Pago de tarjeta'};
   if(isCredit(from))return{cat:'Transferencia',concept:'Disposición de efectivo '+accName(from),label:'Disposición'};
   if(to==='cash')return{cat:'Transferencia',concept:'Retiro de '+accName(from),label:'Retiro'};
@@ -965,12 +967,24 @@ function stockBind(a,sell){let cur='usd';
     if(cur==='mxn')return{amt:r2(q*u),price:u,qty:q};
     const f=num($('#kf').value);if(!(f>0)){$('#kf').focus();return null}
     return{amt:r2(q*u*f),price:u*f,qty:q,usd:u,fx:f}}}
+/* money for an investment can come from (or go back to) one of your accounts: a transfer to/from «Inversiones», never a gasto */
+function invAccField(sell){let last='';try{last=localStorage.getItem('fin.invAcc')||''}catch(e){}
+  const accs=accList().filter(a=>!isCredit(a.id));if(last&&!accs.some(a=>a.id===last))last='';
+  return`<label for="vacc">${sell?'¿A qué cuenta te llegó el dinero?':'¿De qué cuenta salió el dinero?'}</label><select class="f" id="vacc"><option value="">Ninguna (ya está descontado)</option>${accs.map(a=>`<option value="${esc(a.id)}"${a.id===last?' selected':''}>${esc(a.name)}</option>`).join('')}</select>
+   <p class="note">${sell?'Se suma a esa cuenta sin contar como ingreso.':'Se le resta a esa cuenta sin contar como gasto.'} Si la compra fue antes de que copiaras el saldo de esa cuenta, no la mueve (ya venía incluida).</p>`}
+function invAccTx(acc,v,b,d,sell){try{localStorage.setItem('fin.invAcc',acc)}catch(e){}if(!acc)return;
+  store.set('tx',{id:uid(),type:'transfer',amount:b.amt,acc:sell?'inv':acc,to:sell?acc:'inv',cat:'Inversión',concept:(sell?'Venta ':'Compra ')+v.name,date:d,ts:Date.now(),inv:v.id})}
+function invTxSheet(t){
+  openSheet(`<h3>${esc(t.concept)}</h3><p class="note">${esc(money(t.amount))} · ${esc(accName(t.acc))} → ${esc(accName(t.to))} · ${esc(fmtShort(parseD(t.date)))}</p><p class="note">Se creó al registrar la inversión. No cuenta como gasto ni como ingreso; solo mueve el saldo de tu cuenta. La inversión se edita en Metas.</p>
+   <div class="btns"><button id="itdel">Borrar este movimiento</button></div><button class="sec" id="can" style="width:100%;margin-top:10px">Cerrar</button>`,()=>{
+    $('#can').onclick=closeSheet;$('#itdel').onclick=()=>{const old={...t};closeSheet();store.del('tx',t.id);toast('Movimiento borrado',()=>store.set('tx',old))}});
+}
 function invSheet(v){
   const isNew=!v;v=v||{asset:'sofi',name:'SoFi',buys:[]};let asset=v.asset,read=null;
   openSheet(`<h3>${isNew?'Nueva inversión':'Editar inversión'}</h3>
    ${isNew?`<label for="vt">¿En qué invertiste?</label><select class="f" id="vt">${Object.entries(ASSETS).map(([k,a])=>`<option value="${k}">${k==='manual'?'Otra (CETES, fondo…)':esc(a.name)+(k==='btc'?'':' · '+a.unit)}</option>`).join('')}</select>`:''}
    <label for="vn">Nombre</label><input class="f" id="vn" value="${esc(v.name)}" placeholder="SoFi, Bitcoin, CETES…">
-   ${isNew?`<div id="vbox"></div><label for="vd">Fecha</label><input class="f" type="date" id="vd" value="${ymd(TODAY())}">`:''}
+   ${isNew?`<div id="vbox"></div><label for="vd">Fecha</label><input class="f" type="date" id="vd" value="${ymd(TODAY())}">${invAccField(false)}`:''}
    ${acts(isNew)}`,()=>{
     const setA=a=>{asset=a;$('#vt').value=a;const nm=$('#vn');if(!nm.dataset.touched)nm.value=a==='manual'?'':ASSETS[a].name;
       if(isStock(a)){$('#vbox').innerHTML=stockFields(a,false);read=stockBind(a,false);return}
@@ -982,11 +996,12 @@ function invSheet(v){
     if(isNew){$('#vt').onchange=()=>setA($('#vt').value);$('#vn').oninput=()=>$('#vn').dataset.touched=1;setA(asset)}
     bindCancel();
     $('#ok').onclick=()=>{const name=$('#vn').value.trim()||ASSETS[asset].name;
-      if(isNew){const b=read();if(!b)return;
-        store.set('inv',{id:uid(),asset,name,buys:[{d:$('#vd').value||ymd(TODAY()),...b}],...(asset==='manual'?{value:b.amt,valDate:ymd(TODAY())}:{})})}
+      if(isNew){const b=read();if(!b)return;const d=$('#vd').value||ymd(TODAY()),nv={id:uid(),asset,name,buys:[{d,...b}],...(asset==='manual'?{value:b.amt,valDate:ymd(TODAY())}:{})};
+        store.set('inv',nv);invAccTx($('#vacc').value,nv,b,d,false)}
       else store.set('inv',{...v,name});
       closeSheet()};
-    if(!isNew)$('#x').onclick=()=>{const old={...v};closeSheet();store.del('inv',v.id);toast('Inversión borrada',()=>store.set('inv',old))};
+    if(!isNew)$('#x').onclick=()=>{const old={...v},lk=[...S.tx.values()].filter(t=>t.inv===v.id);closeSheet();store.del('inv',v.id);lk.forEach(t=>store.del('tx',t.id));
+      toast('Inversión borrada'+(lk.length?' (y sus movimientos)':''),()=>{store.set('inv',old);lk.forEach(t=>store.set('tx',t))})};
   });
 }
 function invMoveSheet(v,sell){
@@ -994,13 +1009,13 @@ function invMoveSheet(v,sell){
   openSheet(`<h3>${sell?'Vendí':'Compré más'} · ${esc(v.name)}</h3>
    ${stk?stockFields(v.asset,sell):`<label for="ma">${sell?'¿Cuánto recibiste? (pesos)':'¿Cuánto invertiste? (pesos)'}</label><input class="f amt" id="ma" inputmode="decimal" placeholder="0">
    ${man?'':`<label for="mp">Precio de 1 ${esc(ASSETS[v.asset].unit)} (pesos)</label><input class="f" id="mp" inputmode="decimal" value="${px?Math.round(px):''}">`}`}
-   <label for="md2">Fecha</label><input class="f" type="date" id="md2" value="${ymd(TODAY())}">${acts(true)}`,()=>{
+   <label for="md2">Fecha</label><input class="f" type="date" id="md2" value="${ymd(TODAY())}">${invAccField(sell)}${acts(true)}`,()=>{
     bindCancel();const read=stk?stockBind(v.asset,sell):()=>{const amt=num($('#ma').value);if(!(amt>0)){$('#ma').focus();return null}
       const price=man?1:num($('#mp').value);if(!(price>0)){$('#mp').focus();return null}return{amt,price}};
     $('#ok').onclick=()=>{const b=read();if(!b)return;
-      const n={...v,buys:[...(v.buys||[]),{d:$('#md2').value||ymd(TODAY()),...b,...(sell?{sell:true}:{})}]};
+      const d=$('#md2').value||ymd(TODAY()),n={...v,buys:[...(v.buys||[]),{d,...b,...(sell?{sell:true}:{})}]};
       if(man)n.value=Math.max(0,(v.value??0)+(sell?-b.amt:b.amt));
-      store.set('inv',n);closeSheet()}});
+      store.set('inv',n);invAccTx($('#vacc').value,v,b,d,sell);closeSheet()}});
 }
 function invValueSheet(v){
   openSheet(`<h3>¿Cuánto vale hoy ${esc(v.name)}?</h3><label for="mv">Valor actual (pesos)</label><input class="f amt" id="mv" inputmode="decimal" value="${v.value??''}"><p class="note">Lo ves en la app donde invertiste.</p>${acts(true)}`,()=>{
@@ -1392,7 +1407,7 @@ function exportCSV(){
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||b.closest('.sheet'))return;
   const ds=b.dataset;
-  if(ds.id){const t=S.tx.get(ds.id);if(t)txSheet({...t},false)}
+  if(ds.id){const t=S.tx.get(ds.id);if(t)(t.inv||t.acc==='inv'||t.to==='inv'?invTxSheet(t):txSheet({...t},false))}
   else if(ds.msi){const m=S.msi.get(ds.msi);if(m)msiSheet({...m})}
   else if(ds.pay)paySheet(ds.pay);
   else if(ds.ics)icsFor(ds.ics);
@@ -1441,7 +1456,7 @@ if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadSW||reloaded)return;const go=()=>{if(reloaded)return;if(document.querySelector('#scrim.on')){setTimeout(go,2000);return}reloaded=true;location.reload()};go()});
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});}
 /* new version published? offer to load it instead of waiting for the saved copy to refresh */
-const APPV=22;
+const APPV=23;
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
   if(j.v>APPV&&!$('#updb')){const d=document.createElement('button');d.id='updb';d.className='updb';d.innerHTML='Hay una versión nueva de la app · <b>Actualizar</b>';
     d.onclick=async()=>{d.textContent='Actualizando…';try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.reload()};document.body.appendChild(d)}}catch(e){}}
