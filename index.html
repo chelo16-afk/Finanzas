@@ -1345,7 +1345,7 @@ try{loadAll(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){}
 S.mode='local';COLS.forEach(c=>S.ready[c]=true);
 render();runRecurring();checkBackup();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
+if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();runRecurring();loadPrices()}});
 loadPrices();
 }
