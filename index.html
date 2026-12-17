@@ -230,6 +230,66 @@ h2 small{font-weight:500;font-size:14px;color:var(--mut)}
 .steps{margin:6px 0 0;padding-left:20px;font-size:15px;color:var(--ink)}
 .steps li{margin:6px 0}
 .steps code{color:var(--gold);font-family:inherit;font-weight:600}
+
+/* ---- compact scale (minimal look): smaller titles, numbers, icons and spacing; text you read stays legible.
+   Inputs keep 16px so iOS does not zoom when you tap them. ---- */
+body{font-size:15px}
+.hello{padding:12px 0 8px}
+.hello h1{font-size:21px}
+.hello p{font-size:13px;margin-top:2px}
+.round{width:36px;height:36px}.round svg{width:17px;height:17px}
+.vh{padding:8px 0 2px}.back{font-size:15px;min-height:38px}
+.vh h1{font-size:24px;margin:0 0 8px}.vh h1 small{font-size:13px}
+.card{border-radius:18px;padding:14px;margin-bottom:10px}
+.wh{gap:10px;margin-bottom:10px;min-height:30px}
+.ic{width:30px;height:30px;border-radius:9px}.ic svg{width:16px;height:16px;stroke-width:2.2}
+.lab{font-size:11px;letter-spacing:.1em}
+.lnk{font-size:13px;min-height:30px;padding:4px 0}
+.grid2{gap:10px;margin-bottom:10px}.grid2 .card{padding:12px}.grid2 .wh{margin-bottom:8px}.grid2 .lab{font-size:10.5px}
+.stat{font-size:20px}
+.subt{font-size:13px}
+.ring{width:46px;height:46px}.ring b{width:37px;height:37px;font-size:12px}
+.mon b{font-size:14px}.ib{width:34px;height:34px;font-size:19px}
+.hero small{font-size:13px}
+.big{font-size:clamp(30px,8.5vw,40px);margin:0 0 10px}
+.kpi{gap:6px}.kpi div{border-radius:11px;padding:7px 9px}.kpi span,.kpi em{font-size:11px}.kpi b{font-size:clamp(13px,3.8vw,15px)}
+.bar{height:6px;margin-top:10px}.barcap{font-size:12px}
+.pill{font-size:12px;padding:2px 8px}
+.alert,.banner{font-size:13px;padding:8px 10px;border-radius:11px}
+.due,.tx,.row{gap:10px;padding:7px 0;min-height:46px}
+.due{grid-template-columns:32px minmax(0,1fr) auto}.due .ic{width:32px;height:32px}
+.due p+p,.tx p+p,.row p+p{font-size:12px}
+.due b{font-size:15px}
+.tx{grid-template-columns:30px minmax(0,1fr) auto}
+.dot{width:30px;height:30px;border-radius:9px;font-size:12px}
+.day{font-size:12px;margin:12px 0 2px}
+.week{height:70px;gap:6px;margin-top:6px}.week div{font-size:10.5px;gap:3px}.week i{max-width:22px;border-radius:5px 5px 3px 3px}
+.cats{gap:9px}.cat{font-size:14px;gap:8px}.cat .t{height:7px}.cat b small{font-size:11px}
+.wsplit{height:10px;margin:4px 0 10px}
+.wc{font-size:14px;padding:6px 0;grid-template-columns:10px minmax(0,1fr) auto 40px}.wc s{width:10px;height:10px}.wc small{font-size:12px}
+.empty{font-size:14px}.card>.empty:only-child,.list>.empty{border-radius:18px;padding:14px}
+.note{font-size:12px}
+.amt{font-size:26px}
+.card h3{font-size:16px}.card h3 span{font-size:12px}
+.card p{font-size:13px}
+.btns{gap:6px;margin-top:10px}.btns button{height:34px;font-size:13px;padding:0 13px}
+.msi button{font-size:13px}
+.add{height:42px;border-radius:14px;margin-bottom:10px;font-size:14px}
+h2{font-size:16px;margin:16px 0 8px}h2 small{font-size:13px}
+.spark{height:44px}
+.invtot div{border-radius:11px;padding:8px 10px}.invtot b{font-size:16px}
+.tabs a{height:46px;font-size:10px}.tabs svg{width:22px;height:22px}
+.fab{height:44px!important;padding:0 18px 0 14px!important;font-size:15px!important;gap:7px!important;bottom:calc(66px + env(safe-area-inset-bottom))!important}
+.fab svg{width:18px;height:18px}
+.sheet h3,.cap h3{font-size:18px}
+.sumhd{font-size:19px}.sumrow,.tip,.imp p,.steps{font-size:14px}
+.seg button{height:36px;font-size:14px}
+.acts button{height:46px;font-size:15px}
+.f{height:46px}.f.amt{height:56px;font-size:26px}
+.hello h1{font-size:20px}.vh h1{font-size:22px}
+.big{font-size:28px;letter-spacing:-.02em}
+.amt{font-size:22px}.stat{font-size:19px}
+.card h3{font-size:15px}
 @media(max-width:360px){.grid2{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -1266,7 +1326,7 @@ function backupSheet(){
   let last='';try{last=localStorage.getItem(KEY+'.bk')||''}catch(e){}
   openSheet(`<h3>Respaldo y exportar</h3>
    <p class="note">Tus datos se guardan solo en este iPhone. Si borras la app o cambias de teléfono, se pierden sin respaldo. Guárdalo en Archivos o en iCloud Drive.</p>
-   <p class="note">Versión 18 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
+   <p class="note">Versión 19 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
    <div class="btns" style="flex-direction:column"><button class="p" id="bk1">Descargar respaldo</button><button id="bk2">Restaurar desde respaldo</button><button id="bk3">Exportar a Excel (CSV)</button></div>
    <input type="file" id="bkf" accept=".json,application/json" class="hide">
    <div class="acts"><button class="sec" id="can">Cerrar</button></div>`,()=>{
