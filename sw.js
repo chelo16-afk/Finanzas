@@ -1,9 +1,9 @@
 // Network first, but never wait long: after 1.5 s the saved copy opens and the network
 // keeps going in the background, so the next launch already has the new version.
-const CACHE='finanzas-v6';
+const CACHE='finanzas-v7';
 const FILES=['./','index.html','prices.json','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))));self.skipWaiting()});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim()});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 const cached=req=>caches.match(req,{ignoreSearch:true}).then(h=>h||(req.mode==='navigate'?caches.match('index.html'):undefined));
 self.addEventListener('fetch',e=>{
   const req=e.request;

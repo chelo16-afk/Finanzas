@@ -1436,7 +1436,10 @@ try{loadAll(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){}
 S.mode='local';COLS.forEach(c=>S.ready[c]=true);
 render();runRecurring();checkBackup();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
+if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){const hadSW=!!navigator.serviceWorker.controller;let reloaded=false;
+  // a new version took over: reload once so the screen shows it (not while a form is open)
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadSW||reloaded)return;const go=()=>{if(reloaded)return;if(document.querySelector('#scrim.on')){setTimeout(go,2000);return}reloaded=true;location.reload()};go()});
+  navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});}
 /* new version published? offer to load it instead of waiting for the saved copy to refresh */
 const APPV=21;
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
