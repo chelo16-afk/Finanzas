@@ -932,7 +932,7 @@ function renderInv(){
     const arr=src&&src.spark;const trend=arr&&arr.length>1?(arr[arr.length-1]/arr[0]-1)*100:null;
     return`<div class="card"><h3>${esc(v.name)}<span>${v.name===A.name?'':esc(A.name)}</span></h3>
       ${c.value==null?'<p>Cargando precio…</p>':`<div class="amt">${esc(money(Math.round(c.value)))}</div><p>Metiste <b>${esc(money(Math.round(c.net)))}</b> · <b class="${c.gain>=0?'up':'dn'}">${esc(signMoney(c.gain))}${c.net>0?' ('+esc(pct(c.gain/c.net*100))+')':''}</b> ${day}</p>`}
-      ${arr?spark(arr,trend>=0?'#4fd1a5':'#ff8fa3')+`<p>Últimos 30 días: <b class="${trend>=0?'up':'dn'}">${esc(pct(trend))}</b>${c.px?` · 1 ${esc(A.unit)} = ${src?.usd&&A.stock?esc(usd(src.usd))+' ('+esc(money(Math.round(c.px)))+')':esc(money(c.px<1000?r2(c.px):Math.round(c.px)))}`:''}</p>`:''}
+      ${arr?spark(arr,trend>=0?'#4fd1a5':'#ff8fa3')+`<p>Últimos 30 días: <b class="${trend>=0?'up':'dn'}">${esc(pct(trend))}</b>${c.px?` · 1 ${esc(A.unit)} = ${src?.usd&&A.stock?esc(usd(src.usd))+' ('+esc(money(Math.round(c.px)))+')'+(P.updated?' · '+esc(ago(P.updated)):''):esc(money(c.px<1000?r2(c.px):Math.round(c.px)))}`:''}</p>`:''}
       ${c.valUsd!=null&&c.value!=null?`<p>${esc(+c.units.toFixed(4)+'')} acciones · En dólares: <b>${esc(usd(c.valUsd))}</b>${c.netUsd!=null?` · <b class="${c.valUsd>=c.netUsd?'up':'dn'}">${c.valUsd>=c.netUsd?'+':'-'}${esc(usd(Math.abs(c.valUsd-c.netUsd)))}</b>`:''}</p>`:''}
       ${v.asset==='manual'&&v.valDate?`<p>Valor actualizado el ${esc(fmtShort(parseD(v.valDate)))}</p>`:''}
       <div class="btns"><button class="p" data-ibuy="${esc(v.id)}">Compré más</button><button data-isell="${esc(v.id)}">Vendí</button>${v.asset==='manual'?`<button data-ival="${esc(v.id)}">Actualizar valor</button>`:''}<button data-inv="${esc(v.id)}">Editar</button></div></div>`;
@@ -1441,7 +1441,7 @@ if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadSW||reloaded)return;const go=()=>{if(reloaded)return;if(document.querySelector('#scrim.on')){setTimeout(go,2000);return}reloaded=true;location.reload()};go()});
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});}
 /* new version published? offer to load it instead of waiting for the saved copy to refresh */
-const APPV=21;
+const APPV=22;
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
   if(j.v>APPV&&!$('#updb')){const d=document.createElement('button');d.id='updb';d.className='updb';d.innerHTML='Hay una versión nueva de la app · <b>Actualizar</b>';
     d.onclick=async()=>{d.textContent='Actualizando…';try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.reload()};document.body.appendChild(d)}}catch(e){}}

@@ -1,7 +1,8 @@
 name: Actualizar precios
 on:
   schedule:
-    - cron: "23 14,17,20,23 * * 1-5"   # horario del mercado de EE.UU. (UTC)
+    - cron: "*/20 13-21 * * 1-5"       # cada 20 min con el mercado de EE.UU. abierto (UTC)
+    - cron: "37 23 * * 1-5"            # cierre del día
     - cron: "41 16 * * 0,6"            # fines de semana: solo Bitcoin cambia
   workflow_dispatch:
 permissions:
