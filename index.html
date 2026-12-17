@@ -888,15 +888,15 @@ function renderRecs(){
 
 
 /* ---------- investments ---------- */
-const ASSETS={btc:{name:'Bitcoin',unit:'BTC',color:'#f2a64b'},sp500:{name:'S&P 500',unit:'VOO',color:'#6aa9ff'},manual:{name:'Otra inversión',unit:'',color:'#b49cff'}};
-const P={btc:null,sp500:null,updated:null,live:null};
+const ASSETS={btc:{name:'Bitcoin',unit:'BTC',color:'#f2a64b'},sp500:{name:'S&P 500',unit:'VOO',color:'#6aa9ff'},sofi:{name:'SoFi',unit:'SOFI',color:'#6aa9ff'},rklb:{name:'Rocket Lab',unit:'RKLB',color:'#6aa9ff'},manual:{name:'Otra inversión',unit:'',color:'#b49cff'}};
+const P={btc:null,sp500:null,sofi:null,rklb:null,updated:null,live:null};
 async function loadPrices(){
-  try{const r=await fetch('prices.json',{cache:'no-store'});if(r.ok){const j=await r.json();P.btc=j.btc||P.btc;P.sp500=j.sp500||P.sp500;P.updated=j.updated||P.updated}}catch(e){}
+  try{const r=await fetch('prices.json',{cache:'no-store'});if(r.ok){const j=await r.json();for(const k of Object.keys(ASSETS))if(k!=='manual'&&j[k])P[k]=j[k];P.updated=j.updated||P.updated}}catch(e){}
   try{const r=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=mxn&include_24hr_change=true');
     if(r.ok){const j=await r.json();const b=j.bitcoin;if(b&&b.mxn){P.btc={...(P.btc||{}),mxn:b.mxn,chg:b.mxn_24h_change};P.live=Date.now()}}}catch(e){}
   renderInv();
 }
-const priceOf=a=>a==='btc'?P.btc?.mxn:a==='sp500'?P.sp500?.mxn:null;
+const priceOf=a=>a==='manual'?null:P[a]?.mxn??null;
 function invCalc(v){
   const buys=v.buys||[];let units=0,net=0;
   for(const b of buys){const sign=b.sell?-1:1;net+=sign*b.amt;if(b.price>0)units+=sign*b.amt/b.price}
@@ -917,18 +917,18 @@ function renderInv(){
   const el=$('#invs');if(!el)return;
   const vs=[...S.inv.values()].sort((a,b)=>a.name.localeCompare(b.name));
   $('#invupd').textContent=P.updated||P.live?'precios '+ago(P.live&&(!P.updated||P.live>new Date(P.updated).getTime())?P.live:P.updated):'';
-  if(!vs.length){el.innerHTML='<div class="empty" style="margin-bottom:14px">Registra lo que compres de Bitcoin, S&amp;P 500 u otra inversión y ve cuánto vale hoy y cuánto has ganado o perdido.</div>';return}
+  if(!vs.length){el.innerHTML='<div class="empty" style="margin-bottom:14px">Registra lo que compres de Bitcoin, S&amp;P 500, SoFi, Rocket Lab u otra inversión y ve cuánto vale hoy y cuánto has ganado o perdido.</div>';return}
   const cs=vs.map(v=>({v,c:invCalc(v)}));
   const known=cs.filter(x=>x.c.value!=null);
   const tv=known.reduce((s,x)=>s+x.c.value,0),tn=known.reduce((s,x)=>s+x.c.net,0),tg=tv-tn;
   let h=`<div class="card"><p>Tus inversiones valen</p><div class="amt">${esc(money(Math.round(tv)))}</div><div class="invtot"><div><span>Metiste</span><b>${esc(money(Math.round(tn)))}</b></div><div><span>Ganancia</span><b class="${tg>=0?'up':'dn'}">${esc(signMoney(tg))}${tn>0?` <small>${esc(pct(tg/tn*100))}</small>`:''}</b></div></div></div>`;
   h+=cs.map(({v,c})=>{
-    const A=ASSETS[v.asset]||ASSETS.manual,src=v.asset==='btc'?P.btc:v.asset==='sp500'?P.sp500:null;
+    const A=ASSETS[v.asset]||ASSETS.manual,src=v.asset==='manual'?null:P[v.asset];
     const day=src&&src.chg!=null?`<span class="pill ${src.chg>=0?'g':'r'}">hoy ${esc(pct(src.chg))}</span>`:'';
     const arr=src&&src.spark;const trend=arr&&arr.length>1?(arr[arr.length-1]/arr[0]-1)*100:null;
     return`<div class="card"><h3>${esc(v.name)}<span>${v.name===A.name?'':esc(A.name)}</span></h3>
       ${c.value==null?'<p>Cargando precio…</p>':`<div class="amt">${esc(money(Math.round(c.value)))}</div><p>Metiste <b>${esc(money(Math.round(c.net)))}</b> · <b class="${c.gain>=0?'up':'dn'}">${esc(signMoney(c.gain))}${c.net>0?' ('+esc(pct(c.gain/c.net*100))+')':''}</b> ${day}</p>`}
-      ${arr?spark(arr,trend>=0?'#4fd1a5':'#ff8fa3')+`<p>Últimos 30 días: <b class="${trend>=0?'up':'dn'}">${esc(pct(trend))}</b>${c.px?` · 1 ${esc(A.unit)} = ${esc(money(Math.round(c.px)))}`:''}</p>`:''}
+      ${arr?spark(arr,trend>=0?'#4fd1a5':'#ff8fa3')+`<p>Últimos 30 días: <b class="${trend>=0?'up':'dn'}">${esc(pct(trend))}</b>${c.px?` · 1 ${esc(A.unit)} = ${esc(money(c.px<1000?Math.round(c.px*100)/100:Math.round(c.px)))}`:''}</p>`:''}
       ${v.asset==='manual'&&v.valDate?`<p>Valor actualizado el ${esc(fmtShort(parseD(v.valDate)))}</p>`:''}
       <div class="btns"><button class="p" data-ibuy="${esc(v.id)}">Compré más</button><button data-isell="${esc(v.id)}">Vendí</button>${v.asset==='manual'?`<button data-ival="${esc(v.id)}">Actualizar valor</button>`:''}<button data-inv="${esc(v.id)}">Editar</button></div></div>`;
   }).join('');
@@ -937,18 +937,18 @@ function renderInv(){
 function invSheet(v){
   const isNew=!v;v=v||{asset:'btc',name:'Bitcoin',buys:[]};let asset=v.asset;
   openSheet(`<h3>${isNew?'Nueva inversión':'Editar inversión'}</h3>
-   ${isNew?`<div class="seg" id="seg"><button data-t="btc">Bitcoin</button><button data-t="sp500">S&amp;P 500</button><button data-t="manual">Otra</button></div>`:''}
+   ${isNew?`<label for="vt">¿En qué invertiste?</label><select class="f" id="vt">${Object.entries(ASSETS).map(([k,a])=>`<option value="${k}">${k==='manual'?'Otra (CETES, fondo…)':esc(a.name)+(k==='btc'?'':' · '+a.unit)}</option>`).join('')}</select>`:''}
    <label for="vn">Nombre</label><input class="f" id="vn" value="${esc(v.name)}" placeholder="Bitcoin, S&P 500 en GBM, CETES…">
    ${isNew?`<label for="va">¿Cuánto invertiste? (pesos)</label><input class="f amt" id="va" inputmode="decimal" placeholder="0">
    <div id="vpw"><label for="vp" id="vpl">Precio al que compraste</label><input class="f" id="vp" inputmode="decimal"><p class="note" id="vpn"></p></div>
    <label for="vd">Fecha</label><input class="f" type="date" id="vd" value="${ymd(TODAY())}">`:''}
    ${acts(isNew)}`,()=>{
-    const setA=a=>{asset=a;sheet.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.t===a));
+    const setA=a=>{asset=a;if(isNew)$('#vt').value=a;
       if(!isNew)return;const nm=$('#vn');if(!nm.dataset.touched)nm.value=a==='manual'?'':ASSETS[a].name;
       $('#vpw').classList.toggle('hide',a==='manual');const px=priceOf(a);
-      $('#vpl').textContent=a==='btc'?'Precio de 1 BTC cuando compraste (pesos)':'Precio de 1 VOO cuando compraste (pesos)';
-      $('#vp').value=px?Math.round(px):'';$('#vpn').textContent=px?'Puse el precio de hoy. Cámbialo si compraste otro día.':'Sin precio por ahora: escríbelo tú.'};
-    if(isNew){sheet.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>setA(b.dataset.t));$('#vn').oninput=()=>$('#vn').dataset.touched=1;setA(asset)}
+      $('#vpl').textContent=a==='manual'?'':`Precio de 1 ${ASSETS[a].unit} cuando compraste (pesos)`;
+      $('#vp').value=px?(px<1000?(Math.round(px*100)/100):Math.round(px)):'';$('#vpn').textContent=px?'Puse el precio de hoy. Cámbialo si compraste otro día.':'Sin precio por ahora: escríbelo tú.'};
+    if(isNew){$('#vt').onchange=()=>setA($('#vt').value);$('#vn').oninput=()=>$('#vn').dataset.touched=1;setA(asset)}
     bindCancel();
     $('#ok').onclick=()=>{const name=$('#vn').value.trim()||ASSETS[asset].name;
       if(isNew){const amt=num($('#va').value);if(!(amt>0)){$('#va').focus();return}
@@ -963,7 +963,7 @@ function invMoveSheet(v,sell){
   const px=priceOf(v.asset),man=v.asset==='manual';
   openSheet(`<h3>${sell?'Vendí':'Compré más'} · ${esc(v.name)}</h3>
    <label for="ma">${sell?'¿Cuánto recibiste? (pesos)':'¿Cuánto invertiste? (pesos)'}</label><input class="f amt" id="ma" inputmode="decimal" placeholder="0">
-   ${man?'':`<label for="mp">Precio de 1 ${esc(ASSETS[v.asset].unit)} (pesos)</label><input class="f" id="mp" inputmode="decimal" value="${px?Math.round(px):''}">`}
+   ${man?'':`<label for="mp">Precio de 1 ${esc(ASSETS[v.asset].unit)} (pesos)</label><input class="f" id="mp" inputmode="decimal" value="${px?(px<1000?Math.round(px*100)/100:Math.round(px)):''}">`}
    <label for="md2">Fecha</label><input class="f" type="date" id="md2" value="${ymd(TODAY())}">${acts(true)}`,()=>{
     bindCancel();$('#ok').onclick=()=>{const amt=num($('#ma').value);if(!(amt>0)){$('#ma').focus();return}
       const price=man?1:num($('#mp').value);if(!(price>0)){$('#mp').focus();return}
@@ -1326,7 +1326,7 @@ function backupSheet(){
   let last='';try{last=localStorage.getItem(KEY+'.bk')||''}catch(e){}
   openSheet(`<h3>Respaldo y exportar</h3>
    <p class="note">Tus datos se guardan solo en este iPhone. Si borras la app o cambias de teléfono, se pierden sin respaldo. Guárdalo en Archivos o en iCloud Drive.</p>
-   <p class="note">Versión 19 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
+   <p class="note">Versión 20 · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
    <div class="btns" style="flex-direction:column"><button class="p" id="bk1">Descargar respaldo</button><button id="bk2">Restaurar desde respaldo</button><button id="bk3">Exportar a Excel (CSV)</button></div>
    <input type="file" id="bkf" accept=".json,application/json" class="hide">
    <div class="acts"><button class="sec" id="can">Cerrar</button></div>`,()=>{

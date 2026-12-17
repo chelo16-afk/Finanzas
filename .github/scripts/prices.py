@@ -1,4 +1,4 @@
-"""Fetch Bitcoin and S&P 500 (VOO) prices in MXN and write prices.json for the app.
+"""Fetch Bitcoin and stock (VOO, SOFI, RKLB) prices in MXN and write prices.json for the app.
 
 Runs on a schedule in GitHub Actions. Every source is optional: if one fails,
 the previous value in prices.json is kept so the app never goes blank.
@@ -7,6 +7,9 @@ import csv, io, json, urllib.request
 from datetime import datetime, timezone
 
 UA = {"User-Agent": "Mozilla/5.0 (finanzas price bot)"}
+
+# app key -> US ticker (priced in USD, converted to MXN)
+STOCKS = {"sp500": "VOO", "sofi": "SOFI", "rklb": "RKLB"}
 
 
 def get(url):
@@ -43,17 +46,18 @@ def main():
     except Exception:
         out = {}
 
-    voo = first(lambda: yahoo_closes("VOO"), lambda: stooq_closes("voo.us"))
     fx = first(lambda: yahoo_closes("MXN=X")[1],
                lambda: json.loads(get("https://open.er-api.com/v6/latest/USD"))["rates"]["MXN"])
-    if voo and fx:
-        closes, last = voo
-        prev = closes[-2] if len(closes) > 1 else last
-        out["sp500"] = {
-            "ticker": "VOO", "usd": round(last, 2), "usdmxn": round(fx, 4),
-            "mxn": round(last * fx, 2), "chg": round((last / prev - 1) * 100, 2),
-            "spark": [round(c * fx, 2) for c in closes[-22:]],
-        }
+    for key, ticker in STOCKS.items():
+        q = first(lambda t=ticker: yahoo_closes(t), lambda t=ticker: stooq_closes(t.lower() + ".us"))
+        if q and fx:
+            closes, last = q
+            prev = closes[-2] if len(closes) > 1 else last
+            out[key] = {
+                "ticker": ticker, "usd": round(last, 2), "usdmxn": round(fx, 4),
+                "mxn": round(last * fx, 2), "chg": round((last / prev - 1) * 100, 2),
+                "spark": [round(c * fx, 2) for c in closes[-22:]],
+            }
 
     btc = first(lambda: json.loads(get(
         "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=mxn&days=30&interval=daily")))
