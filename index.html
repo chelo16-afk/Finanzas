@@ -420,7 +420,7 @@ const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','se
 const fmtDay=s=>parseD(s).toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'short'});
 const fmtShort=d=>d.getDate()+' '+MES[d.getMonth()].slice(0,3);
 
-const CATS_OUT=[['Comida','#ff8fa3'],['Súper','#ffc38f'],['Transporte','#8fc7ff'],['Servicios','#b9a3ff'],['Casa','#d7b98f'],['Salud','#8fe3c0'],['Entretenimiento','#ff9be0'],['Suscripciones','#c08fff'],['Ropa','#f7e08f'],['Educación','#8fdcff'],['Personal','#e3c0ff'],['Regalos','#ffb3b3'],['Otros','#9c8fa8']];
+const CATS_OUT=[['Comida','#ff8fa3'],['Súper','#ffc38f'],['Transporte','#8fc7ff'],['Servicios','#b9a3ff'],['Casa','#d7b98f'],['Salud','#8fe3c0'],['Entretenimiento','#ff9be0'],['Suscripciones','#c08fff'],['Ropa','#f7e08f'],['Educación','#8fdcff'],['Personal','#e3c0ff'],['Regalos','#ffb3b3'],['Vicios','#c62828'],['Otros','#9c8fa8']];
 const CATS_IN=[['Sueldo','#8fe3c0'],['Beca','#8fe3c0'],['Mesada','#8fe3c0'],['Ventas','#8fe3c0'],['Otros ingresos','#8fe3c0']];
 const COL=Object.fromEntries([...CATS_OUT,...CATS_IN,['Pago','#8f7aa8']]);
 const KW={
@@ -430,12 +430,13 @@ const KW={
  'Servicios':'luz cfe agua internet telefono celular telcel att izzi totalplay megacable recarga',
  'Casa':'renta depa departamento mantenimiento limpieza muebles',
  'Salud':'farmacia doctor medico medicina consulta dentista hospital laboratorio gym gimnasio smartfit',
- 'Entretenimiento':'cine cinepolis cinemex antro bar peda chelas cerveza concierto boletos evento juego videojuego steam fiesta salida',
+ 'Entretenimiento':'cine cinepolis cinemex antro bar concierto boletos evento juego videojuego steam fiesta salida',
  'Suscripciones':'netflix spotify disney hbo max prime youtube icloud chatgpt claude suscripcion',
  'Ropa':'ropa zapatos tenis zara liverpool palacio shein nike adidas',
  'Educación':'colegiatura libro libros curso escuela universidad inscripcion copias material',
  'Personal':'corte barberia peluqueria unas cuidado perfume',
  'Regalos':'regalo regalos cumpleanos cumple',
+ 'Vicios':'vicio vicios peda chela chelas cheve cheves cerveza caguama caguamas alcohol trago tragos shot shots cuba cubas tequila mezcal vodka whisky ron licor licores apuesta apuestas aposte apostar casino codere bet365 betway playdoit strendus parlay tragamonedas cigarro cigarros vape vapeador tabaco',
  'Sueldo':'sueldo salario nomina quincena',
  'Beca':'beca',
  'Mesada':'mesada domingo',
@@ -1456,7 +1457,7 @@ if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadSW||reloaded)return;const go=()=>{if(reloaded)return;if(document.querySelector('#scrim.on')){setTimeout(go,2000);return}reloaded=true;location.reload()};go()});
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});}
 /* new version published? offer to load it instead of waiting for the saved copy to refresh */
-const APPV=23;
+const APPV=24;
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
   if(j.v>APPV&&!$('#updb')){const d=document.createElement('button');d.id='updb';d.className='updb';d.innerHTML='Hay una versión nueva de la app · <b>Actualizar</b>';
     d.onclick=async()=>{d.textContent='Actualizando…';try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.reload()};document.body.appendChild(d)}}catch(e){}}
