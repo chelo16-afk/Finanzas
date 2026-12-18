@@ -1374,10 +1374,10 @@ function backupSheet(){
   openSheet(`<h3>Respaldo y exportar</h3>
    <p class="note">Tus datos se guardan solo en este iPhone. Si borras la app o cambias de teléfono, se pierden sin respaldo. Guárdalo en Archivos o en iCloud Drive.</p>
    <p class="note">Versión ${APPV} · Último respaldo: <b style="color:var(--ink)">${last?esc(fmtDay(last)):'nunca'}</b></p>
-   <div class="btns" style="flex-direction:column"><button class="p" id="bk1">Descargar respaldo</button><button id="bk2">Restaurar desde respaldo</button><button id="bk3">Exportar a Excel (CSV)</button></div>
+   <div class="btns" style="flex-direction:column"><button class="p" id="bk1">Descargar respaldo</button><button id="bk2">Restaurar desde respaldo</button><button id="bk3">Exportar a Excel (CSV)</button><button id="bk4">Buscar actualización</button></div>
    <input type="file" id="bkf" accept=".json,application/json" class="hide">
    <div class="acts"><button class="sec" id="can">Cerrar</button></div>`,()=>{
-    bindCancel();$('#bk1').onclick=backup;$('#bk3').onclick=exportCSV;$('#bk2').onclick=()=>$('#bkf').click();
+    bindCancel();$('#bk1').onclick=backup;$('#bk3').onclick=exportCSV;$('#bk2').onclick=()=>$('#bkf').click();$('#bk4').onclick=forceUpdate;
     $('#bkf').onchange=e=>{const f=e.target.files[0];if(f)restore(f)};
   });
 }
@@ -1457,10 +1457,16 @@ if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadSW||reloaded)return;const go=()=>{if(reloaded)return;if(document.querySelector('#scrim.on')){setTimeout(go,2000);return}reloaded=true;location.reload()};go()});
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});}
 /* new version published? offer to load it instead of waiting for the saved copy to refresh */
-const APPV=24;
+const APPV=25;
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
   if(j.v>APPV&&!$('#updb')){const d=document.createElement('button');d.id='updb';d.className='updb';d.innerHTML='Hay una versión nueva de la app · <b>Actualizar</b>';
     d.onclick=async()=>{d.textContent='Actualizando…';try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.reload()};document.body.appendChild(d)}}catch(e){}}
+async function forceUpdate(){const b=$('#bk4');if(b)b.textContent='Buscando…';
+  try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),10000);const r=await fetch('version.json?t='+Date.now(),{cache:'no-store',signal:c.signal});clearTimeout(tm);const j=await r.json();
+    if(j.v>APPV){if(b)b.textContent='Actualizando a la versión '+j.v+'…';try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.reload();return}
+    toast('Ya tienes la versión más nueva ('+APPV+')')}
+  catch(e){toast('No pude conectarme al servidor. Prueba con wifi.')}
+  if(b)b.textContent='Buscar actualización'}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();runRecurring();loadPrices()}});
 loadPrices();
