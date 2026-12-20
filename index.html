@@ -459,8 +459,8 @@ let dict=null;const KEY='finanzas.v1';
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(COLS.map(c=>[c,[...S[c].values()]]))))}catch(e){banner('No se pudo guardar en este teléfono. Descarga un respaldo.')}}
 function loadAll(obj){for(const c of COLS)S[c]=new Map((obj&&obj[c]||[]).map(x=>[x.id,x]))}
 const store={
-  set(col,obj){S[col].set(obj.id,obj);persist();render()},
-  del(col,id){S[col].delete(id);persist();render()}
+  set(col,obj){S[col].set(obj.id,obj);persist();render();jarvisSoon()},
+  del(col,id){S[col].delete(id);persist();render();jarvisSoon()}
 };
 function banner(t){$('#banner').innerHTML=t?'<div class="banner">'+esc(t)+'</div>':''}
 const cfg=()=>S.cfg.get('main')||{id:'main',week:0,month:0,cats:{},ant:100};
@@ -835,6 +835,7 @@ function renderSummaries(){
   const nx=rs.filter(r=>r.type==='gasto').map(r=>({r,d:(r.day>=t.getDate()?r.day-t.getDate():r.day+new Date(t.getFullYear(),t.getMonth()+1,0).getDate()-t.getDate())})).sort((a,b)=>a.d-b.d)[0];
   $('#fsum').innerHTML=rs.length?`<div class="stat">${esc(money(tot))}</div><p class="subt">al mes${nx?` · sigue <b>${esc(nx.r.concept)}</b>${nx.d===0?' hoy':nx.d===1?' mañana':' en '+nx.d+' días'}`:''}</p>`:'<div class="stat">—</div><p class="subt">Renta, celular, suscripciones</p>';
 }
+const accBal=a=>(a.initBal||0)+[...S.tx.values()].filter(t=>after(a,t)).reduce((s,t)=>s+(t.acc===a.id?(t.type==='ingreso'?t.amount:-t.amount):0)+(t.type==='transfer'&&t.to===a.id?t.amount:0),0);
 function renderCards(){
   const h=accList().map(a=>{
     if(a.type==='credito'){
@@ -853,7 +854,7 @@ function renderCards(){
         ${ms.length?`<div class="msi">${ms.map(x=>`<button data-msi="${esc(x.m.id)}"><span>${esc(x.m.concept)} · ${esc(money(msiMonthly(x.m)))}/mes</span><span>${x.billed}/${x.m.months} · faltan ${esc(money(x.left))}</span></button>`).join('')}</div>`:''}
         <div class="btns"><button class="p" data-pay="${esc(a.id)}">Registrar pago</button>${s.noDates?'':`<button data-ics="${esc(a.id)}">Recordatorio en Calendario</button>`}<button data-acc="${esc(a.id)}">Editar</button></div></div>`;
     }
-    const bal=(a.initBal||0)+[...S.tx.values()].filter(t=>after(a,t)).reduce((s,t)=>s+(t.acc===a.id?(t.type==='ingreso'?t.amount:-t.amount):0)+(t.type==='transfer'&&t.to===a.id?t.amount:0),0);
+    const bal=accBal(a);
     const known=a.initDate||a.id!=='cash';
     return`<div class="card"><h3>${esc(a.name)}<span>${esc(TYPES[a.type]||'')}</span></h3>${known?`<p>Saldo</p><div class="amt">${esc(money(bal))}</div>`:'<p>Pon cuánto efectivo traes para llevar el saldo.</p>'}<div class="btns"><button data-acc="${esc(a.id)}">${known?'Editar':'Poner saldo'}</button></div></div>`;
   });
@@ -1338,8 +1339,8 @@ function budgetSheet(){
    <label>Límite por categoría (te aviso al 80% y al 100%)</label>
    ${CATS_OUT.map(([c],i)=>`<div class="budg"><span>${esc(c)}</span><input class="f" id="bc${i}" inputmode="decimal" value="${(C.cats||{})[c]||''}" placeholder="—" aria-label="Límite ${esc(c)}"></div>`).join('')}
    <p class="note">El límite semanal no cuenta gastos fijos ni mensualidades a meses.</p>
-   <div class="btns"><button id="bkopen">Respaldo y exportar</button><button id="siriopen">Cómo anotar con Siri</button></div>${acts(true)}`,()=>{
-    bindCancel();$('#bkopen').onclick=()=>{closeSheet();setTimeout(backupSheet,350)};$('#siriopen').onclick=()=>{closeSheet();setTimeout(siriHelpSheet,350)};
+   <div class="btns"><button id="bkopen">Respaldo y exportar</button><button id="siriopen">Cómo anotar con Siri</button><button id="jvopen">Conectar con Jarvis</button></div>${acts(true)}`,()=>{
+    bindCancel();$('#jvopen').onclick=()=>{closeSheet();setTimeout(jarvisSheet,350)};$('#bkopen').onclick=()=>{closeSheet();setTimeout(backupSheet,350)};$('#siriopen').onclick=()=>{closeSheet();setTimeout(siriHelpSheet,350)};
     $('#ok').onclick=()=>{const cats={};CATS_OUT.forEach(([c],i)=>{const v=num($('#bc'+i).value);if(v>0)cats[c]=v});
       store.set('cfg',{...C,id:'main',name:$('#bn').value.trim(),month:num($('#bm').value),week:num($('#bw').value),ant:num($('#bh').value)||100,cats});closeSheet()};
   });
@@ -1368,6 +1369,70 @@ function checkBackup(){
   let last='';try{last=localStorage.getItem(KEY+'.bk')||''}catch(e){}
   const n=S.tx.size;
   if(n>=20&&(!last||daysBetween(parseD(last),TODAY())>14))banner('Tus datos viven solo en este teléfono. Haz un respaldo (Movimientos → Respaldo).');else banner('');
+}
+/* ---------- Jarvis: a summary (totals only) goes to a secret GitHub Gist that your assistant reads ---------- */
+const JV_FILE='finanzas-jarvis.json';
+function jvCfg(){try{return JSON.parse(localStorage.getItem('fin.jarvis')||'null')}catch(e){return null}}
+function jvSave(c){try{c?localStorage.setItem('fin.jarvis',JSON.stringify(c)):localStorage.removeItem('fin.jarvis')}catch(e){}}
+const r2m=x=>Math.round(x*100)/100;
+function jarvisSummary(){
+  const now=TODAY(),td=ymd(now),items=monthItems(ym(now));
+  const gas=items.filter(t=>t.type==='gasto'),inc=items.filter(t=>t.type==='ingreso'&&!isCredit(t.acc)).reduce((a,t)=>a+t.amount,0);
+  const outM=gas.reduce((a,t)=>a+t.amount,0)-items.filter(t=>t.type==='ingreso'&&isCredit(t.acc)).reduce((a,t)=>a+t.amount,0);
+  const accs=accList().filter(a=>a.type!=='credito').map(a=>({nombre:a.name,tipo:a.type,saldo:r2m(accBal(a))}));
+  const cards=accList().filter(a=>a.type==='credito').map(a=>{const s=cardState(a);return{nombre:a.name,
+    pago_para_no_generar_intereses:r2m(s.toPay||0),fecha_limite_pago:s.noDates||!s.due?null:ymd(s.due),dias_para_pagar:s.noDates?null:s.days,
+    deuda_total:r2m(s.used||0),limite:a.limit||null,vencido:!!s.overdue}});
+  const iv=[...S.inv.values()].map(v=>invCalc(v)).filter(c=>c.value!=null);
+  return{app:'Finanzas',version:APPV,actualizado:new Date().toISOString(),moneda:'MXN',fecha:td,
+    gastado_hoy:r2m(gas.filter(t=>t.date===td).reduce((a,t)=>a+t.amount,0)),
+    gastado_mes:r2m(outM),ingresos_mes:r2m(inc),te_queda_mes:r2m(inc-outM),
+    disponible:r2m(accs.reduce((a,x)=>a+x.saldo,0)),cuentas:accs,tarjetas:cards,
+    debes_en_tarjetas:r2m(cards.reduce((a,c)=>a+Math.max(0,c.deuda_total),0)),
+    inversiones_valor:r2m(iv.reduce((a,c)=>a+c.value,0))}
+}
+async function jvApi(method,path,token,body){
+  const r=await fetch('https://api.github.com'+path,{method,headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json'},body:body?JSON.stringify(body):undefined});
+  if(!r.ok)throw new Error(r.status===401||r.status===403?'token':r.status===404?'gist':'net');return r.json()}
+let jvT=null;
+function jarvisSoon(){if(!jvCfg()?.gist)return;clearTimeout(jvT);jvT=setTimeout(()=>jarvisSync(false),3000)}
+async function jarvisSync(force){const c=jvCfg();if(!c?.gist)return null;
+  const sum=jarvisSummary(),{actualizado,...cmp}=sum,sig=JSON.stringify(cmp);
+  if(!force&&sig===c.sig&&Date.now()-(c.at||0)<3600e3)return'same';
+  try{await jvApi('PATCH','/gists/'+c.gist,c.token,{files:{[JV_FILE]:{content:JSON.stringify(sum,null,2)}}});jvSave({...c,sig,at:Date.now(),err:null});return'ok'}
+  catch(e){jvSave({...c,err:e.message});return e.message}}
+function jvPrompt(gist){return`Conecta mi app de finanzas al dashboard de Jarvis.
+
+Fuente de datos: un GitHub Gist secreto con id ${gist}. Léelo con GET https://api.github.com/gists/${gist} (header Authorization: Bearer <token de GitHub con permiso de lectura de Gists, guárdalo en una variable de entorno GITHUB_TOKEN, nunca en el código>). El contenido está en files["${JV_FILE}"].content (JSON). Vuelve a leerlo cada 5 minutos.
+
+Campos del JSON (pesos MXN):
+- actualizado: fecha ISO del último envío (muéstrala como "hace X min")
+- gastado_hoy, gastado_mes, ingresos_mes, te_queda_mes
+- disponible: suma de saldos de cuentas de débito y efectivo
+- cuentas: [{nombre, tipo, saldo}]
+- tarjetas: [{nombre, pago_para_no_generar_intereses, fecha_limite_pago (YYYY-MM-DD), dias_para_pagar, deuda_total, limite, vencido}]
+- debes_en_tarjetas, inversiones_valor
+
+En el dashboard muestra: Gastado hoy, Disponible, y por cada tarjeta: Fecha de pago (fecha_limite_pago y dias_para_pagar), Pago para no generar intereses y Deuda total. Si dias_para_pagar <= 3 o vencido es true, resáltalo en rojo. Si "actualizado" tiene más de 24 h, muestra un aviso de que los datos pueden estar viejos.`}
+function jarvisSheet(){const c=jvCfg();
+  openSheet(`<h3>Conectar con Jarvis</h3>
+   <p class="note">La app manda solo totales (gastado hoy, disponible, tarjetas: fecha de pago y lo que debes) a un Gist <b>secreto</b> de tu cuenta de GitHub. Tus movimientos uno por uno no salen del teléfono.</p>
+   ${c?.gist?`<p class="note">Conectado · Gist <b style="color:var(--ink)">${esc(c.gist)}</b><br>${c.err?'<span style="color:var(--rose)">Último envío falló ('+esc(c.err==='token'?'token inválido o sin permiso':c.err==='gist'?'no encuentro el Gist':'sin conexión')+')</span>':c.at?'Último envío: '+esc(ago(c.at)):'Aún no se envía nada'}</p>
+   <div class="btns" style="flex-direction:column"><button class="p" id="jvsend">Enviar ahora</button><button id="jvcopy">Copiar instrucciones para Jarvis</button><button id="jvoff">Desconectar</button></div>`
+   :`<label for="jvt">Token de GitHub (permiso: Gists, lectura y escritura)</label><input class="f" id="jvt" type="password" autocomplete="off" placeholder="github_pat_…">
+   <p class="note">Créalo en github.com → Settings → Developer settings → Personal access tokens → Fine-grained → Account permissions → Gists: Read and write. Se guarda solo en este iPhone.</p>
+   <div class="btns" style="flex-direction:column"><button class="p" id="jvgo">Conectar</button></div>`}
+   <div class="acts"><button class="sec" id="can">Cerrar</button></div>`,()=>{
+    bindCancel();
+    if(c?.gist){
+      $('#jvsend').onclick=async()=>{$('#jvsend').textContent='Enviando…';const r=await jarvisSync(true);toast(r==='ok'?'Enviado a Jarvis':r==='token'?'El token no sirve o no tiene permiso de Gists':r==='gist'?'No encuentro el Gist':'No pude conectarme. Prueba con wifi.');closeSheet()};
+      $('#jvcopy').onclick=async()=>{try{await navigator.clipboard.writeText(jvPrompt(c.gist));toast('Copiado. Pégalo en Claude Code, en tu proyecto de Jarvis.')}catch(e){toast('No pude copiar')}};
+      $('#jvoff').onclick=()=>{jvSave(null);closeSheet();toast('Jarvis desconectado. Puedes borrar el Gist en GitHub.')};
+    }else $('#jvgo').onclick=async()=>{const t=$('#jvt').value.trim();if(!t){$('#jvt').focus();return}$('#jvgo').textContent='Conectando…';
+      try{const g=await jvApi('POST','/gists',t,{description:'Finanzas → Jarvis (resumen)',public:false,files:{[JV_FILE]:{content:JSON.stringify(jarvisSummary(),null,2)}}});
+        jvSave({token:t,gist:g.id,at:Date.now()});closeSheet();setTimeout(jarvisSheet,350);toast('Conectado. Ahora copia las instrucciones para Jarvis.')}
+      catch(e){$('#jvgo').textContent='Conectar';toast(e.message==='token'?'El token no sirve o no tiene permiso de Gists':'No pude conectarme. Prueba con wifi.')}};
+  });
 }
 function backupSheet(){
   let last='';try{last=localStorage.getItem(KEY+'.bk')||''}catch(e){}
@@ -1457,7 +1522,7 @@ if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadSW||reloaded)return;const go=()=>{if(reloaded)return;if(document.querySelector('#scrim.on')){setTimeout(go,2000);return}reloaded=true;location.reload()};go()});
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});}
 /* new version published? offer to load it instead of waiting for the saved copy to refresh */
-const APPV=25;
+const APPV=26;
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
   if(j.v>APPV&&!$('#updb')){const d=document.createElement('button');d.id='updb';d.className='updb';d.innerHTML='Hay una versión nueva de la app · <b>Actualizar</b>';
     d.onclick=async()=>{d.textContent='Actualizando…';try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.reload()};document.body.appendChild(d)}}catch(e){}}
@@ -1467,6 +1532,7 @@ async function forceUpdate(){const b=$('#bk4');if(b)b.textContent='Buscando…';
     toast('Ya tienes la versión más nueva ('+APPV+')')}
   catch(e){toast('No pude conectarme al servidor. Prueba con wifi.')}
   if(b)b.textContent='Buscar actualización'}
+jarvisSoon();
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();runRecurring();loadPrices()}});
 loadPrices();
