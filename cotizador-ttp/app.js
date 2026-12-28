@@ -38,9 +38,15 @@ function parseLine(line){
   return{desc:d[0].toUpperCase()+d.slice(1),medida,cantidad,precio};
 }
 
+/* ---------- descuento por volumen (por línea, solo cajas) ---------- */
+const autoD=it=>!/caja|armable/i.test(it.desc)?0:cfg().descuentos.reduce((d,[n,p])=>num(it.cantidad)>=n?Math.max(d,p):d,0);
+const setD=it=>{if(!it.dm)it.d=String(autoD(it)||'');return it};
+// cotizaciones guardadas antes de existir este descuento: conservan su total
+const mig=x=>{x.items.forEach(i=>{if(i.d===undefined){i.d='';i.dm=true}});return x};
+
 /* ---------- cálculo (todo en centavos) ---------- */
 function calc(q){
-  const imp=q.items.map(i=>cents(num(i.cantidad)*num(i.precio)));
+  const imp=q.items.map(i=>cents(num(i.cantidad)*num(i.precio)*(1-pct(i.d)/100)));
   const sub=imp.reduce((a,b)=>a+b,0),desc=Math.round(sub*pct(q.desc)/100),env=cents(num(q.envio)),base=sub-desc+env;
   const iva=q.iva==='mas'?Math.round(base*.16):q.iva==='inc'?base-Math.round(base/1.16):0;
   const total=q.iva==='mas'?base+iva:base;
@@ -48,7 +54,7 @@ function calc(q){
 }
 function totRows(q,c){
   const r=[['Subtotal',money(c.sub)]];
-  if(c.desc)r.push([`Descuento (${pct(q.desc)}%)`,'-'+money(c.desc)]);
+  if(c.desc)r.push([`Descuento extra (${pct(q.desc)}%)`,'-'+money(c.desc)]);
   if(c.env)r.push(['Envío',money(c.env)]);
   if(q.iva==='mas'){if(c.desc||c.env)r.push(['Base',money(c.base)]);r.push(['IVA (16%)',money(c.iva)])}
   r.push(['TOTAL',money(c.total),'T']);
@@ -58,7 +64,7 @@ function totRows(q,c){
 
 /* ---------- estado ---------- */
 const today=()=>{const d=new Date();return[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
-const blank=()=>({desc:'',medida:'',cantidad:'',precio:''});
+const blank=()=>({desc:'',medida:'',cantidad:'',precio:'',d:'',dm:false});
 function nextFolio(){
   const i=cfg().iniciales.trim().toUpperCase(),pre='COT-'+(i?i+'-':'');
   const used=new Set(store.get('hist',[]).map(h=>h.folio));let n=store.get('seq',0)+1;
@@ -67,14 +73,14 @@ function nextFolio(){
 }
 function fresh(){const c=cfg();return{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),folio:nextFolio(),fecha:today(),vigencia:c.vigencia,notas:c.notas,
   iva:c.iva||'inc',desc:'',envio:'',cliente:'',contacto:'',cTel:'',cMail:'',cDir:'',items:[blank()]}}
-let q=store.get('draft',null)||fresh();
+let q=mig(store.get('draft',null)||fresh());
 const say=(t,e)=>{$('#msg').textContent=t||'';$('#msg').className=e?'e':''};
 
 function renderItems(){
   $('#items').replaceChildren(...q.items.map((it,i)=>{
     const d=document.createElement('div');d.className='it';d.dataset.i=i;
     d.innerHTML=`<label class="d">Descripción<input data-k="desc"></label><label class="m">Medidas<input data-k="medida" placeholder="40x30x20"></label>
-<label>Cantidad<input class="n" data-k="cantidad" inputmode="decimal"></label><label>Precio unitario<input class="n" data-k="precio" inputmode="decimal"></label>
+<label>Cantidad<input class="n" data-k="cantidad" inputmode="decimal"></label><label>Precio unitario<input class="n" data-k="precio" inputmode="decimal"></label><label>Desc. (%)<input class="n" data-k="d" inputmode="decimal"></label>
 <output aria-label="Importe"></output><button class="x" data-del aria-label="Quitar línea ${i+1}">✕</button>`;
     d.querySelectorAll('[data-k]').forEach(e=>e.value=it[e.dataset.k]);return d}));
 }
@@ -114,12 +120,14 @@ function makePDF(q){
   T('COTIZADO PARA',M,y,{b:1,s:8,c:TX});
   let a=T(q.cliente,M,y+5.5,{b:1,w:R-M});
   for(const l of[q.contacto,q.cTel,q.cMail,q.cDir])if(l)a=T(l,M,a,{w:R-M});
+  const D=q.items.some(i=>pct(i.d)),cut=r=>D?r:r.filter((_,n)=>n!==4);
+  const wid=cut([0,D?36:39,D?17:20,D?27:29,16,D?30:32]);
   doc.autoTable({startY:a+5,margin:{left:M,right:M,top:M,bottom:20},theme:'plain',rowPageBreak:'avoid',
-    head:[['DESCRIPCIÓN','MEDIDAS','CANT.','PRECIO UNIT.','IMPORTE']],
-    body:q.items.map((i,n)=>[clean(i.desc),clean(i.medida),num(i.cantidad).toLocaleString('en-US'),unit(i.precio),money(c.imp[n])]),
+    head:[cut(['DESCRIPCIÓN','MEDIDAS','CANT.','PRECIO UNIT.','DESC.','IMPORTE'])],
+    body:q.items.map((i,n)=>cut([clean(i.desc),clean(i.medida),num(i.cantidad).toLocaleString('en-US'),unit(i.precio),pct(i.d)?pct(i.d)+'%':'-',money(c.imp[n])])),
     styles:{font:'helvetica',fontSize:9.5,cellPadding:{top:2.6,bottom:2.6,left:3,right:3},textColor:INK,lineColor:'#dcdfe6',lineWidth:{bottom:.2},overflow:'linebreak'},
     headStyles:{fillColor:co.color,textColor:onColor(co.color),fontStyle:'bold',fontSize:8},
-    columnStyles:{1:{cellWidth:39},2:{halign:'right',cellWidth:20},3:{halign:'right',cellWidth:29},4:{halign:'right',cellWidth:32}},
+    columnStyles:Object.fromEntries(wid.map((w,n)=>[n,n?{cellWidth:w,halign:n>1?'right':'left'}:{}])),
     didParseCell:d=>{if(d.section==='head'&&d.column.index>1)d.cell.styles.halign='right'}});
   const rows=totRows(q,c);y=room(doc.lastAutoTable.finalY+8,rows.length*6+6);
   for(const[l,v,k]of rows){
@@ -153,12 +161,15 @@ function download(){const b=makePDF(q).output('blob'),a=document.createElement('
 
 /* ---------- eventos ---------- */
 $('#vForm').addEventListener('input',e=>{const t=e.target;t.classList.remove('bad');
-  if(t.dataset.f)q[t.dataset.f]=t.value;else if(t.dataset.k)q.items[t.closest('.it').dataset.i][t.dataset.k]=t.value;else return;say('');refresh()});
-$('#items').addEventListener('change',e=>{if(e.target.dataset.k==='medida'){const i=e.target.closest('.it').dataset.i;e.target.value=q.items[i].medida=normDim(e.target.value);refresh()}});
+  if(t.dataset.f)q[t.dataset.f]=t.value;else if(t.dataset.k){const row=t.closest('.it'),it=q.items[row.dataset.i],k=t.dataset.k;it[k]=t.value;
+    if(k==='d')it.dm=true;else if(k==='cantidad'||k==='desc'){setD(it);row.querySelector('[data-k=d]').value=it.d}}else return;say('');refresh()});
+$('#items').addEventListener('change',e=>{if(e.target.dataset.k==='medida'){const i=e.target.closest('.it').dataset.i;e.target.value=q.items[i].medida=normDim(e.target.value);refresh()}
+  // borrar el campo regresa al descuento automático
+  if(e.target.dataset.k==='d'&&!e.target.value.trim()){const it=q.items[e.target.closest('.it').dataset.i];it.dm=false;e.target.value=setD(it).d;refresh()}});
 $('#items').addEventListener('click',e=>{if(!e.target.closest('[data-del]'))return;q.items.splice(e.target.closest('.it').dataset.i,1);if(!q.items.length)q.items=[blank()];renderItems();refresh()});
 $('#bAdd').onclick=()=>{q.items.push(blank());renderItems();refresh();$('.it:last-child input').focus()};
 $('#bQuick').onclick=()=>{
-  const add=$('#quick').value.split('\n').filter(l=>l.trim()).map(parseLine);if(!add.length)return;
+  const add=$('#quick').value.split('\n').filter(l=>l.trim()).map(l=>setD({...parseLine(l),dm:false}));if(!add.length)return;
   q.items=q.items.filter(i=>i.desc||i.medida||i.cantidad||i.precio);const at=q.items.length;q.items.push(...add);renderItems();refresh();$('#quick').value='';
   let miss=0;add.forEach((x,j)=>['medida','cantidad','precio'].forEach(k=>{if(!x[k]&&(k!=='medida'||/caja/i.test(x.desc))){miss++;$(`.it[data-i="${at+j}"] [data-k=${k}]`).classList.add('bad')}}));
   $('#qMsg').textContent=`${add.length} ${add.length===1?'producto agregado':'productos agregados'}. `+(miss?'No encontré algunos datos: están marcados en rojo.':'Revisa que cantidad y precio estén correctos.')};
@@ -176,7 +187,7 @@ function drawHist(){const h=store.get('hist',[]);$('#hist').replaceChildren(...(
 $('#bHist').onclick=()=>{drawHist();show('vHist')};
 $('#hist').onclick=e=>{const a=e.target.dataset.a;if(!a)return;const id=e.target.closest('.h').dataset.id,h=store.get('hist',[]),x=h.find(y=>y.id===id);
   if(a==='rm'){if(confirm(`¿Borrar ${x.folio}? No se puede recuperar.`)){store.set('hist',h.filter(y=>y.id!==id));drawHist()}return}
-  const{total,...s}=x;if(a==='dup'){const f=fresh();q={...s,id:f.id,folio:f.folio,fecha:f.fecha}}else q=s;say('');render();show('vForm')};
+  const{total,...s}=x;mig(s);if(a==='dup'){const f=fresh();q={...s,id:f.id,folio:f.folio,fecha:f.fecha}}else q=s;say('');render();show('vForm')};
 let logo='';const drawLogo=()=>{$('#logoPrev').hidden=$('#bNoLogo').hidden=!logo;if(logo)$('#logoPrev').src=logo};
 $('#bCfg').onclick=()=>{const c=cfg();$$('[data-c]').forEach(e=>e.value=c[e.dataset.c]);logo=c.logo;$('#logoIn').value='';drawLogo();show('vCfg')};
 $('#logoIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,700/im.width,400/im.height),v=document.createElement('canvas');v.width=Math.max(1,im.width*k);v.height=Math.max(1,im.height*k);v.getContext('2d').drawImage(im,0,0,v.width,v.height);logo=v.toDataURL('image/png');URL.revokeObjectURL(im.src);drawLogo()};
@@ -186,4 +197,5 @@ $('#bSaveCfg').onclick=()=>{const o={};for(const e of $$('[data-c]'))if(e.value!
   if(!store.set('cfg',o))return alert('No se pudieron guardar los ajustes en este navegador.');
   const old=q.folio;if(!store.get('hist',[]).some(h=>h.id===q.id)&&/^COT-/.test(old))q.folio=nextFolio();theme();render();say('Ajustes guardados.');show('vForm')};
 $$('[data-back]').forEach(b=>b.onclick=()=>show('vForm'));
+$('#tiers').textContent='Descuento automático por medida, solo en cajas: '+cfg().descuentos.map(([n,p])=>`${p}% desde ${n} pzas`).join(' · ')+'. Escribe otro porcentaje para cambiarlo; escribe 0 para quitarlo.';
 theme();render();

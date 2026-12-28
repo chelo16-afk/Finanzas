@@ -7,6 +7,7 @@ window.CONFIG = {
   direccion: "Constitución #502, Huinalá, Apodaca, NL",
   sitio: "ttp.mx",
   color: "#004aad",
+  descuentos: [[100, 5], [250, 12], [500, 20]],  // cajas: [desde piezas, % de descuento]
   iva: "inc",          // "inc" = precios con IVA incluido, "mas" = más IVA, "no" = sin IVA
   banco: "",           // cuenta / CLABE que saldrá en el PDF
   vigencia: 15,        // días

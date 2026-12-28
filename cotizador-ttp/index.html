@@ -28,7 +28,7 @@ textarea{resize:vertical}
 .bad{border-color:var(--bad)!important;box-shadow:0 0 0 1px var(--bad)}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .hint{font-size:14px;color:var(--mut);margin:6px 0 0}
-.it{display:grid;grid-template-columns:2.2fr 1.6fr .9fr 1fr 1.1fr 44px;gap:8px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
+.it{display:grid;grid-template-columns:2fr 1.5fr .8fr .9fr .7fr 1.1fr 44px;gap:8px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
 .it:first-child{border-top:0;padding-top:0}
 .it output{min-height:44px;display:flex;align-items:center;justify-content:flex-end;font-weight:600;font-variant-numeric:tabular-nums}
 .it .n{text-align:right}
@@ -43,7 +43,7 @@ textarea{resize:vertical}
 .h>span{flex:1 1 220px;overflow-wrap:anywhere}.h small{color:var(--mut);display:block}
 #logoPrev{max-height:60px;max-width:180px;margin-top:8px;display:block}
 @media(max-width:700px){
- .it{grid-template-columns:1fr 1fr 44px}
+ .it{grid-template-columns:1fr 1fr 1fr}.it [data-del]{justify-self:end}
  .it .d,.it .m{grid-column:1/-1}.it output{grid-column:1/3;justify-content:flex-start}
  header h1{flex:1 0 calc(100% - 90px)}header button{flex:1 1 auto}
  .bar strong{flex-basis:100%}.bar button{flex:1}
@@ -62,6 +62,7 @@ textarea{resize:vertical}
 <p class="hint" id="qMsg" role="status">Revisa siempre lo que se llenó abajo antes de enviar.</p></section>
 
 <section><h2>Productos</h2><div id="items"></div>
+<p class="hint" id="tiers"></p>
 <div class="row"><button id="bAdd">Agregar línea</button></div></section>
 
 <section><h2>Cliente</h2><div class="g">
@@ -76,7 +77,7 @@ textarea{resize:vertical}
 <label>Fecha<input data-f="fecha" type="date"></label>
 <label>Vigencia (días)<input data-f="vigencia" inputmode="numeric"></label>
 <label>IVA<select data-f="iva"><option value="mas">Precios más IVA (16%)</option><option value="inc">Precios con IVA incluido</option><option value="no">Sin IVA</option></select></label>
-<label>Descuento (%)<input data-f="desc" inputmode="decimal"></label>
+<label>Descuento extra (%)<input data-f="desc" inputmode="decimal"></label>
 <label>Envío ($)<input data-f="envio" inputmode="decimal"></label></div>
 <label style="margin-top:12px">Notas<textarea data-f="notas" rows="3"></textarea></label></section>
 
