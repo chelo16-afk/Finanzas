@@ -8,9 +8,7 @@ window.CONFIG = {
   sitio: "",
   color: "#8a5a2b",
   logo: "",            // opcional: imagen como data URL
-  pago: "Transferencia bancaria",
   banco: "",           // cuenta / CLABE que saldrá en el PDF
   vigencia: 15,        // días
-  anticipo: 50,        // %
-  notas: "Precios en pesos mexicanos (MXN). Precios sujetos a cambio después de la vigencia. Tiempo de entrega por confirmar al recibir el anticipo."
+  notas: "Precios en pesos mexicanos (MXN). Precios sujetos a cambio después de la vigencia."
 };

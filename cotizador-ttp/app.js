@@ -43,8 +43,8 @@ function calc(q){
   const imp=q.items.map(i=>cents(num(i.cantidad)*num(i.precio)));
   const sub=imp.reduce((a,b)=>a+b,0),desc=Math.round(sub*pct(q.desc)/100),env=cents(num(q.envio)),base=sub-desc+env;
   const iva=q.iva==='mas'?Math.round(base*.16):q.iva==='inc'?base-Math.round(base/1.16):0;
-  const total=q.iva==='mas'?base+iva:base,ant=Math.round(total*pct(q.anticipo)/100);
-  return{imp,sub,desc,env,base,iva,total,ant};
+  const total=q.iva==='mas'?base+iva:base;
+  return{imp,sub,desc,env,base,iva,total};
 }
 function totRows(q,c){
   const r=[['Subtotal',money(c.sub)]];
@@ -53,7 +53,6 @@ function totRows(q,c){
   if(q.iva==='mas'){if(c.desc||c.env)r.push(['Base',money(c.base)]);r.push(['IVA (16%)',money(c.iva)])}
   r.push(['TOTAL',money(c.total),'T']);
   if(q.iva==='inc')r.push(['IVA incluido (16%)',money(c.iva)]);
-  if(c.ant&&c.ant<c.total)r.push([`Anticipo (${pct(q.anticipo)}%)`,money(c.ant)],['Saldo',money(c.total-c.ant)]);
   return r;
 }
 
@@ -66,7 +65,7 @@ function nextFolio(){
   while(used.has(pre+String(n).padStart(4,'0')))n++;
   return pre+String(n).padStart(4,'0');
 }
-function fresh(){const c=cfg();return{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),folio:nextFolio(),fecha:today(),vigencia:c.vigencia,anticipo:c.anticipo,pago:c.pago,notas:c.notas,
+function fresh(){const c=cfg();return{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),folio:nextFolio(),fecha:today(),vigencia:c.vigencia,notas:c.notas,
   iva:'mas',desc:'',envio:'',cliente:'',contacto:'',cTel:'',cMail:'',cDir:'',items:[blank()]}}
 let q=store.get('draft',null)||fresh();
 const say=(t,e)=>{$('#msg').textContent=t||'';$('#msg').className=e?'e':''};
@@ -110,14 +109,12 @@ function makePDF(q){
   T('COTIZACIÓN',R,y,{b:1,s:20,a:'right',c:TX});let ry=y+7;
   ry=T('No. '+q.folio,R,ry,{a:'right',b:1});ry=T('Fecha: '+dmy(q.fecha),R,ry,{a:'right',c:MUT});
   if(num(q.vigencia))ry=T('Válida hasta: '+until(q.fecha,q.vigencia),R,ry,{a:'right',c:MUT});
-  y=Math.max(ly,ry)+7;const X=M+95;
-  T('COTIZADO PARA',M,y,{b:1,s:8,c:TX});T('CONDICIONES',X,y,{b:1,s:8,c:TX});
-  let a=T(q.cliente,M,y+5.5,{b:1,w:86}),b=y+5.5;
-  for(const l of[q.contacto,q.cTel,q.cMail,q.cDir])if(l)a=T(l,M,a,{w:86});
-  const an=pct(q.anticipo);
-  const cond=[an>=100?'Pago: 100% por adelantado':an?`Anticipo: ${an}% para iniciar, saldo contra entrega`:'Pago: contra entrega',q.pago&&'Forma de pago: '+q.pago,co.vendedor&&'Atendido por: '+co.vendedor];
-  for(const l of cond)if(l)b=T(l,X,b,{w:R-X});
-  doc.autoTable({startY:Math.max(a,b)+5,margin:{left:M,right:M,top:M,bottom:20},theme:'plain',rowPageBreak:'avoid',
+  if(co.vendedor)ry=T('Atendido por: '+co.vendedor,R,ry,{a:'right',c:MUT,w:80});
+  y=Math.max(ly,ry)+7;
+  T('COTIZADO PARA',M,y,{b:1,s:8,c:TX});
+  let a=T(q.cliente,M,y+5.5,{b:1,w:R-M});
+  for(const l of[q.contacto,q.cTel,q.cMail,q.cDir])if(l)a=T(l,M,a,{w:R-M});
+  doc.autoTable({startY:a+5,margin:{left:M,right:M,top:M,bottom:20},theme:'plain',rowPageBreak:'avoid',
     head:[['DESCRIPCIÓN','MEDIDAS','CANT.','PRECIO UNIT.','IMPORTE']],
     body:q.items.map((i,n)=>[clean(i.desc),clean(i.medida),num(i.cantidad).toLocaleString('en-US'),unit(i.precio),money(c.imp[n])]),
     styles:{font:'helvetica',fontSize:9.5,cellPadding:{top:2.6,bottom:2.6,left:3,right:3},textColor:INK,lineColor:'#ddd6cc',lineWidth:{bottom:.2},overflow:'linebreak'},
@@ -128,7 +125,7 @@ function makePDF(q){
   for(const[l,v,k]of rows){
     if(k){doc.setFillColor(co.color).rect(R-82,y-3.5,82,9.5,'F');const o={b:1,s:12,c:onColor(co.color)};T(l,R-79,y+2.8,o);T(v,R-3,y+2.8,{...o,a:'right'});y+=11.5}
     else{T(l,R-79,y);T(v,R-3,y,{a:'right'});y+=6}}
-  for(const[h,t]of[['DATOS PARA PAGO',co.banco],['NOTAS Y TÉRMINOS',q.notas]])if(String(t||'').trim()){
+  for(const[h,t]of[['DATOS PARA PAGO',co.banco],['NOTAS',q.notas]])if(String(t||'').trim()){
     doc.setFont('helvetica','normal').setFontSize(9);const L=doc.splitTextToSize(clean(t),R-M);
     y=room(y+5,10);T(h,M,y,{b:1,s:8,c:TX});y+=5;for(const l of L){y=room(y,4);y=T(l,M,y,{s:9,c:MUT})}}
   y=room(y+18,8);doc.setDrawColor(MUT).setLineWidth(.2).line(M,y,M+75,y);T('Nombre y firma de aceptación',M,y+4.5,{s:8.5,c:MUT});
