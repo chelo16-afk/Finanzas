@@ -4,7 +4,7 @@ window.CONFIG = {
   empresa: "TTP",
   telefono: "81 2879 9325",
   correo: "ventas@ttp.mx",
-  direccion: "Carretera Apodaca–Villa Juárez 108-E, Col. Huinalá, Apodaca, N.L. 66640",
+  direccion: "Constitución #502, Huinalá, Apodaca, NL",
   sitio: "ttp.mx",
   color: "#004aad",
   iva: "inc",          // "inc" = precios con IVA incluido, "mas" = más IVA, "no" = sin IVA
