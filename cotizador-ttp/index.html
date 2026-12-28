@@ -32,6 +32,8 @@ textarea{resize:vertical}
 .it:first-child{border-top:0;padding-top:0}
 .it output{min-height:44px;display:flex;align-items:center;justify-content:flex-end;font-weight:600;font-variant-numeric:tabular-nums}
 .it .n{text-align:right}
+.env{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);color:var(--ink);font-weight:600;font-size:16px}
+.env input{width:140px;margin:0;text-align:right}
 .tot{max-width:380px;margin-left:auto}
 .tot div{display:flex;justify-content:space-between;padding:4px 0;font-variant-numeric:tabular-nums}
 .tot .T{font-weight:700;font-size:20px;border-top:2px solid var(--ac);margin-top:6px;padding-top:8px}
@@ -62,6 +64,7 @@ textarea{resize:vertical}
 <p class="hint" id="qMsg" role="status">Revisa siempre lo que se llenó abajo antes de enviar.</p></section>
 
 <section><h2>Productos</h2><div id="items"></div>
+<label class="env"><span>Envío ($)</span><input class="n" data-f="envio" inputmode="decimal" placeholder="0.00"></label>
 <p class="hint" id="tiers"></p>
 <div class="row"><button id="bAdd">Agregar línea</button></div></section>
 
@@ -77,8 +80,7 @@ textarea{resize:vertical}
 <label>Fecha<input data-f="fecha" type="date"></label>
 <label>Vigencia (días)<input data-f="vigencia" inputmode="numeric"></label>
 <label>IVA<select data-f="iva"><option value="mas">Precios más IVA (16%)</option><option value="inc">Precios con IVA incluido</option><option value="no">Sin IVA</option></select></label>
-<label>Descuento extra (%)<input data-f="desc" inputmode="decimal"></label>
-<label>Envío ($)<input data-f="envio" inputmode="decimal"></label></div>
+<label>Descuento extra (%)<input data-f="desc" inputmode="decimal"></label></div>
 <label style="margin-top:12px">Notas<textarea data-f="notas" rows="3"></textarea></label></section>
 
 <section><h2>Resumen</h2><div class="tot" id="tot"></div></section>
