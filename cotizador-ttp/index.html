@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Cotizador TTP</title>
 <style>
-:root{--ac:#8a5a2b;--on:#fff;--bg:#f5f3ef;--card:#fff;--ink:#211d18;--mut:#6b635a;--line:#ddd6cc;--bad:#b3261e}
+:root{--ac:#004aad;--on:#fff;--bg:#f5f5f5;--card:#fff;--ink:#0b2a5e;--mut:#5c6675;--line:#dcdfe6;--bad:#b3261e}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
@@ -17,6 +17,7 @@ button.x{border:0;background:none;color:var(--mut);padding:0 8px;font-weight:500
 :focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 .w{max-width:960px;margin:0 auto;padding:0 16px}
 header .w{display:flex;align-items:center;gap:8px;padding-top:14px;padding-bottom:14px;flex-wrap:wrap}
+#hLogo{height:38px;width:auto}
 h1{font-size:22px;margin:0 auto 0 0}h2{font-size:17px;margin:0 0 12px}
 section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
 .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
@@ -44,13 +45,13 @@ textarea{resize:vertical}
 @media(max-width:700px){
  .it{grid-template-columns:1fr 1fr 44px}
  .it .d,.it .m{grid-column:1/-1}.it output{grid-column:1/3;justify-content:flex-start}
- header h1{flex-basis:100%}header button{flex:1}
+ header h1{flex:1 0 calc(100% - 90px)}header button{flex:1 1 auto}
  .bar strong{flex-basis:100%}.bar button{flex:1}
 }
 </style>
 </head>
 <body>
-<header><div class="w"><h1>Cotizador <span id="hEmp"></span></h1>
+<header><div class="w"><img id="hLogo" alt="" hidden><h1>Cotizador <span id="hEmp"></span></h1>
 <button id="bNew">Nueva</button><button id="bHist">Historial</button><button id="bCfg">Ajustes</button></div></header>
 
 <main class="w" id="vForm">

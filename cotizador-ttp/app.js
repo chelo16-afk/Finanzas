@@ -66,7 +66,7 @@ function nextFolio(){
   return pre+String(n).padStart(4,'0');
 }
 function fresh(){const c=cfg();return{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),folio:nextFolio(),fecha:today(),vigencia:c.vigencia,notas:c.notas,
-  iva:'mas',desc:'',envio:'',cliente:'',contacto:'',cTel:'',cMail:'',cDir:'',items:[blank()]}}
+  iva:c.iva||'inc',desc:'',envio:'',cliente:'',contacto:'',cTel:'',cMail:'',cDir:'',items:[blank()]}}
 let q=store.get('draft',null)||fresh();
 const say=(t,e)=>{$('#msg').textContent=t||'';$('#msg').className=e?'e':''};
 
@@ -87,8 +87,8 @@ function refresh(){
 }
 function render(){$$('[data-f]').forEach(e=>e.value=q[e.dataset.f]??'');renderItems();refresh();$$('.bad').forEach(e=>e.classList.remove('bad'))}
 function onColor(hex){const v=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(x=>x<=.03928?x/12.92:((x+.055)/1.055)**2.4);
-  return .2126*v[0]+.7152*v[1]+.0722*v[2]>.32?'#211d18':'#ffffff'}
-function theme(){const c=cfg();document.documentElement.style.setProperty('--ac',c.color);document.documentElement.style.setProperty('--on',onColor(c.color));$('#hEmp').textContent=c.empresa}
+  return .2126*v[0]+.7152*v[1]+.0722*v[2]>.32?'#0b2a5e':'#ffffff'}
+function theme(){const c=cfg();document.documentElement.style.setProperty('--ac',c.color);document.documentElement.style.setProperty('--on',onColor(c.color));$('#hEmp').textContent=c.logo?'':c.empresa;$('#hLogo').hidden=!c.logo;if(c.logo){$('#hLogo').src=c.logo;$('#hLogo').alt=c.empresa}}
 function show(v){for(const x of['vForm','vHist','vCfg'])$('#'+x).hidden=x!==v;$('#bar').hidden=v!=='vForm';scrollTo(0,0)}
 
 /* ---------- PDF ---------- */
@@ -96,7 +96,7 @@ const clean=t=>String(t??'').replace(/[“”]/g,'"').replace(/[‘’]/g,"'").r
 const dmy=s=>{const[y,m,d]=s.split('-');return`${d}/${m}/${y}`};
 function until(f,days){const[y,m,d]=f.split('-').map(Number),x=new Date(y,m-1,d+Math.round(num(days)));return[x.getDate(),x.getMonth()+1].map(n=>String(n).padStart(2,'0')).join('/')+'/'+x.getFullYear()}
 function makePDF(q){
-  const co=cfg(),c=calc(q),doc=new jspdf.jsPDF({unit:'mm',format:'letter'}),W=215.9,H=279.4,M=18,R=W-M,INK='#211d18',MUT='#6b635a';
+  const co=cfg(),c=calc(q),doc=new jspdf.jsPDF({unit:'mm',format:'letter'}),W=215.9,H=279.4,M=18,R=W-M,INK='#0b2a5e',MUT='#5c6675';
   // el color de marca puede ser muy claro para usarse como texto sobre blanco
   const TX=onColor(co.color)==='#ffffff'?co.color:INK;
   const T=(t,x,y,o={})=>{doc.setFont('helvetica',o.b?'bold':'normal').setFontSize(o.s||9.5).setTextColor(o.c||INK);
@@ -104,7 +104,7 @@ function makePDF(q){
   const room=(y,h)=>{if(y+h>H-18){doc.addPage();return M+4}return y};
   let y=M+4,ly=y;
   if(co.logo){try{const p=doc.getImageProperties(co.logo),k=Math.min(50/p.width,20/p.height);doc.addImage(co.logo,p.fileType,M,M-2,p.width*k,p.height*k);ly=M-2+p.height*k+6}catch{}}
-  ly=T(co.empresa,M,ly,{b:1,s:13,w:95});
+  if(ly===y)ly=T(co.empresa,M,ly,{b:1,s:13,w:95});
   for(const l of[[co.telefono,co.correo].filter(Boolean).join('  ·  '),co.direccion,co.sitio])if(l)ly=T(l,M,ly,{c:MUT,s:9,w:95});
   T('COTIZACIÓN',R,y,{b:1,s:20,a:'right',c:TX});let ry=y+7;
   ry=T('No. '+q.folio,R,ry,{a:'right',b:1});ry=T('Fecha: '+dmy(q.fecha),R,ry,{a:'right',c:MUT});
@@ -117,7 +117,7 @@ function makePDF(q){
   doc.autoTable({startY:a+5,margin:{left:M,right:M,top:M,bottom:20},theme:'plain',rowPageBreak:'avoid',
     head:[['DESCRIPCIÓN','MEDIDAS','CANT.','PRECIO UNIT.','IMPORTE']],
     body:q.items.map((i,n)=>[clean(i.desc),clean(i.medida),num(i.cantidad).toLocaleString('en-US'),unit(i.precio),money(c.imp[n])]),
-    styles:{font:'helvetica',fontSize:9.5,cellPadding:{top:2.6,bottom:2.6,left:3,right:3},textColor:INK,lineColor:'#ddd6cc',lineWidth:{bottom:.2},overflow:'linebreak'},
+    styles:{font:'helvetica',fontSize:9.5,cellPadding:{top:2.6,bottom:2.6,left:3,right:3},textColor:INK,lineColor:'#dcdfe6',lineWidth:{bottom:.2},overflow:'linebreak'},
     headStyles:{fillColor:co.color,textColor:onColor(co.color),fontStyle:'bold',fontSize:8},
     columnStyles:{1:{cellWidth:39},2:{halign:'right',cellWidth:20},3:{halign:'right',cellWidth:29},4:{halign:'right',cellWidth:32}},
     didParseCell:d=>{if(d.section==='head'&&d.column.index>1)d.cell.styles.halign='right'}});
