@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Cotizador TTP</title>
+<style>
+:root{--ac:#8a5a2b;--on:#fff;--bg:#f5f3ef;--card:#fff;--ink:#211d18;--mut:#6b635a;--line:#ddd6cc;--bad:#b3261e}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-weight:600}
+button.p{background:var(--ac);color:var(--on);border-color:var(--ac)}
+button.x{border:0;background:none;color:var(--mut);padding:0 8px;font-weight:500}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.w{max-width:960px;margin:0 auto;padding:0 16px}
+header .w{display:flex;align-items:center;gap:8px;padding-top:14px;padding-bottom:14px;flex-wrap:wrap}
+h1{font-size:22px;margin:0 auto 0 0}h2{font-size:17px;margin:0 0 12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+label{display:block;font-size:14px;color:var(--mut)}
+input,select,textarea{display:block;width:100%;min-height:44px;margin-top:4px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-size:16px}
+input[type=color]{padding:4px}
+textarea{resize:vertical}
+.bad{border-color:var(--bad)!important;box-shadow:0 0 0 1px var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.hint{font-size:14px;color:var(--mut);margin:6px 0 0}
+.it{display:grid;grid-template-columns:2.2fr 1.6fr .9fr 1fr 1.1fr 44px;gap:8px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
+.it:first-child{border-top:0;padding-top:0}
+.it output{min-height:44px;display:flex;align-items:center;justify-content:flex-end;font-weight:600;font-variant-numeric:tabular-nums}
+.it .n{text-align:right}
+.tot{max-width:380px;margin-left:auto}
+.tot div{display:flex;justify-content:space-between;padding:4px 0;font-variant-numeric:tabular-nums}
+.tot .T{font-weight:700;font-size:20px;border-top:2px solid var(--ac);margin-top:6px;padding-top:8px}
+.bar{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+.bar .w{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bar strong{font-size:20px;margin-right:auto;font-variant-numeric:tabular-nums}
+#msg{flex-basis:100%;font-size:14px;margin:0}#msg:empty{display:none}#msg.e{color:var(--bad)}
+.h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.h>span{flex:1 1 220px;overflow-wrap:anywhere}.h small{color:var(--mut);display:block}
+#logoPrev{max-height:60px;max-width:180px;margin-top:8px;display:block}
+@media(max-width:700px){
+ .it{grid-template-columns:1fr 1fr 44px}
+ .it .d,.it .m{grid-column:1/-1}.it output{grid-column:1/3;justify-content:flex-start}
+ header h1{flex-basis:100%}header button{flex:1}
+ .bar strong{flex-basis:100%}.bar button{flex:1}
+}
+</style>
+</head>
+<body>
+<header><div class="w"><h1>Cotizador <span id="hEmp"></span></h1>
+<button id="bNew">Nueva</button><button id="bHist">Historial</button><button id="bCfg">Ajustes</button></div></header>
+
+<main class="w" id="vForm">
+<section><h2>Captura rápida</h2>
+<label>Un producto por línea: cantidad, medidas y precio
+<textarea id="quick" rows="3" placeholder="100 cajas 40x30x20 a 12.50&#10;50 cajas con logo 60x40x40 a 28"></textarea></label>
+<div class="row"><button class="p" id="bQuick">Agregar productos</button></div>
+<p class="hint" id="qMsg" role="status">Revisa siempre lo que se llenó abajo antes de enviar.</p></section>
+
+<section><h2>Productos</h2><div id="items"></div>
+<div class="row"><button id="bAdd">Agregar línea</button></div></section>
+
+<section><h2>Cliente</h2><div class="g">
+<label>Nombre o empresa<input data-f="cliente" autocomplete="off"></label>
+<label>Contacto<input data-f="contacto" autocomplete="off"></label>
+<label>Teléfono<input data-f="cTel" type="tel" autocomplete="off"></label>
+<label>Correo<input data-f="cMail" type="email" autocomplete="off"></label>
+<label>Dirección de entrega<input data-f="cDir" autocomplete="off"></label></div></section>
+
+<section><h2>Condiciones</h2><div class="g">
+<label>Folio<input data-f="folio"></label>
+<label>Fecha<input data-f="fecha" type="date"></label>
+<label>Vigencia (días)<input data-f="vigencia" inputmode="numeric"></label>
+<label>IVA<select data-f="iva"><option value="mas">Precios más IVA (16%)</option><option value="inc">Precios con IVA incluido</option><option value="no">Sin IVA</option></select></label>
+<label>Descuento (%)<input data-f="desc" inputmode="decimal"></label>
+<label>Envío ($)<input data-f="envio" inputmode="decimal"></label>
+<label>Anticipo (%)<input data-f="anticipo" inputmode="decimal"></label>
+<label>Forma de pago<input data-f="pago"></label></div>
+<label style="margin-top:12px">Notas y términos<textarea data-f="notas" rows="3"></textarea></label></section>
+
+<section><h2>Resumen</h2><div class="tot" id="tot"></div></section>
+</main>
+
+<main class="w" id="vHist" hidden><section><h2>Historial de este dispositivo</h2><div id="hist"></div>
+<p class="hint">Las cotizaciones se guardan solo en este navegador. El resto del equipo no las ve.</p>
+<div class="row"><button data-back>Volver</button></div></section></main>
+
+<main class="w" id="vCfg" hidden>
+<section><h2>Vendedor</h2><div class="g">
+<label>Tu nombre<input data-c="vendedor"></label>
+<label>Tus iniciales (van en el folio)<input data-c="iniciales" maxlength="4"></label></div>
+<p class="hint">Cada persona necesita iniciales distintas para que no se repitan folios.</p></section>
+<section><h2>Empresa</h2><div class="g">
+<label>Nombre<input data-c="empresa"></label><label>Teléfono<input data-c="telefono"></label>
+<label>Correo<input data-c="correo"></label><label>Dirección<input data-c="direccion"></label>
+<label>Sitio web<input data-c="sitio"></label><label>Color<input data-c="color" type="color"></label>
+<label>Vigencia normal (días)<input data-c="vigencia" inputmode="numeric"></label><label>Anticipo normal (%)<input data-c="anticipo" inputmode="decimal"></label>
+<label>Forma de pago<input data-c="pago"></label>
+<label>Logo<input type="file" id="logoIn" accept="image/*"></label></div>
+<img id="logoPrev" alt="Logo actual" hidden><button class="x" id="bNoLogo" hidden>Quitar logo</button>
+<label style="margin-top:12px">Datos bancarios<textarea data-c="banco" rows="3"></textarea></label>
+<label style="margin-top:12px">Notas y términos normales<textarea data-c="notas" rows="3"></textarea></label>
+<div class="row"><button class="p" id="bSaveCfg">Guardar ajustes</button><button data-back>Cancelar</button></div>
+<p class="hint">Estos cambios aplican solo en este dispositivo.</p></section></main>
+
+<div class="bar" id="bar"><div class="w"><p id="msg" role="status"></p><strong id="barT"></strong>
+<button id="bView">Ver PDF</button><button id="bDown">Descargar</button><button class="p" id="bShare">Compartir</button></div></div>
+
+<script src="config.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/jspdf.plugin.autotable.min.js"></script>
+<script src="app.js"></script>
+</body></html>
