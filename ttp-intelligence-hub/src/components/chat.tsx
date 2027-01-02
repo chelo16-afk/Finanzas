@@ -36,6 +36,7 @@ export function Chat({ conversation, initialMessages = [], agents, projects, pro
   const [error, setError] = useState("");
   const conversationId = useRef(conversation?.id);
   const abort = useRef<AbortController | null>(null);
+  const sending = useRef(false); // bloquea dobles envíos antes de que React vuelva a pintar
   const bottom = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -57,8 +58,9 @@ export function Chat({ conversation, initialMessages = [], agents, projects, pro
 
   async function send() {
     const content = input.trim();
-    if (!content || busy) return;
+    if (!content || sending.current) return;
     if (compare && selected.length < 2) return setError("Elige al menos 2 modelos para comparar.");
+    sending.current = true;
     setError("");
     setBusy(true);
     const controller = new AbortController();
@@ -108,8 +110,10 @@ export function Chat({ conversation, initialMessages = [], agents, projects, pro
     } catch (e) {
       if (!controller.signal.aborted) setError((e as Error).message);
     } finally {
+      sending.current = false;
       setBusy(false);
       // Al detener, el servidor termina de guardar en segundo plano; luego se recarga el historial.
+      if (controller.signal.aborted && !started) router.refresh(); // el servidor pudo haber guardado el mensaje
       if (conversationId.current && started) {
         if (controller.signal.aborted) await new Promise((r) => setTimeout(r, 1200));
         if (isNew) router.push(`/c/${conversationId.current}`);
@@ -203,9 +207,10 @@ export function Chat({ conversation, initialMessages = [], agents, projects, pro
             <textarea aria-label="Mensaje" rows={2} value={input} onChange={(e) => setInput(e.target.value)} placeholder="Escribe un mensaje. Enter envía, Shift+Enter salta de línea."
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }}
               className="max-h-48 min-h-16 flex-1 resize-y rounded-md border bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-ring md:text-sm" />
+            {/* Las "key" distintas evitan que Detener se convierta en Enviar durante el mismo clic. */}
             {busy
-              ? <Button type="button" variant="outline" size="icon" aria-label="Detener" onClick={() => abort.current?.abort()}><Square /></Button>
-              : <Button type="submit" size="icon" aria-label="Enviar" disabled={!input.trim()}><Send /></Button>}
+              ? <Button key="stop" type="button" variant="outline" size="icon" aria-label="Detener" onClick={(e) => { e.preventDefault(); abort.current?.abort(); }}><Square /></Button>
+              : <Button key="send" type="submit" size="icon" aria-label="Enviar" disabled={!input.trim()}><Send /></Button>}
           </div>
         </div>
       </form>

@@ -10,10 +10,12 @@ import type { ModelInfo } from "@/lib/types";
 const model = (id: string, created: number): ModelInfo => ({ id, name: id, created, contextLength: 1, promptPrice: 0.000001, completionPrice: 0.000002 });
 
 describe("selección de modelo por familia", () => {
-  const catalog = [model("openai/gpt-5", 10), model("openai/gpt-6", 20), model("openai/gpt-6-mini", 30), model("anthropic/claude-opus-9", 40), model("anthropic/claude-sonnet-9", 15)];
-  it("toma el más reciente de la línea principal, no las variantes", () => {
+  const catalog = [model("openai/gpt-5", 10), model("openai/gpt-6", 20), model("openai/gpt-6-mini", 30), model("anthropic/claude-opus-9", 40), model("~anthropic/claude-sonnet-latest", 1)];
+  it("prefiere el alias oficial del proveedor", () => {
+    expect(pickModelForFamily(catalog, "claude")?.id).toBe("~anthropic/claude-sonnet-latest");
+  });
+  it("sin alias toma el más reciente que no sea variante", () => {
     expect(pickModelForFamily(catalog, "gpt")?.id).toBe("openai/gpt-6");
-    expect(pickModelForFamily(catalog, "claude")?.id).toBe("anthropic/claude-sonnet-9");
   });
   it("devuelve undefined si no hay ninguno", () => expect(pickModelForFamily(catalog, "grok")).toBeUndefined());
   it("calcula el costo", () => expect(estimateCost(catalog[0], 1000, 500)).toBeCloseTo(0.002));

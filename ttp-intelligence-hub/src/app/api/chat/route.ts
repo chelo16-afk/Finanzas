@@ -35,6 +35,7 @@ export async function POST(request: Request) {
 
   const abort = new AbortController();
   request.signal.addEventListener("abort", () => abort.abort());
+  if (request.signal.aborted) abort.abort(); // canceló mientras se preparaba el turno
   const encoder = new TextEncoder();
   let finish: () => void;
   const finished = new Promise<void>((resolve) => (finish = resolve));

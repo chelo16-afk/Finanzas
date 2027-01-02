@@ -23,7 +23,8 @@ export async function listModels(): Promise<ModelInfo[]> {
   if (!res.ok) throw new Error(`OpenRouter no entregó el catálogo de modelos (${res.status}).`);
   const { data } = (await res.json()) as { data: RawModel[] };
   const models = data
-    .filter((m) => m.architecture?.output_modalities?.includes("text") ?? true)
+    // Las variantes ":batch" son asíncronas: no sirven para chat en vivo.
+    .filter((m) => !m.id.endsWith(":batch") && (m.architecture?.output_modalities?.includes("text") ?? true))
     .map((m) => ({
       id: m.id,
       name: m.name,

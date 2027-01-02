@@ -113,11 +113,21 @@ try {
 
   await page.getByLabel("Mensaje").fill("LENTO");
   await page.getByRole("button", { name: "Enviar" }).click();
-  await page.getByText("lento").first().waitFor();
+  await page.locator("article").getByText("lento lento").waitFor();
   await page.getByRole("button", { name: "Detener" }).click();
   await page.getByText("Respuesta detenida.").waitFor({ timeout: 15000 });
   await page.getByText("(estimado)").waitFor();
   step("detener guarda la respuesta parcial y estima el costo");
+
+  const before = requests.length;
+  await page.getByLabel("Mensaje").fill("LENTO inmediato");
+  await page.getByRole("button", { name: "Enviar" }).click();
+  await page.getByRole("button", { name: "Detener" }).click();
+  await page.waitForTimeout(3000);
+  assert.ok(requests.length - before <= 1, "Detener no debe reenviar el mensaje");
+  await page.reload();
+  assert.ok((await page.getByText("LENTO inmediato", { exact: true }).count()) <= 1);
+  step("detener de inmediato no reenvía");
 
   await page.getByLabel("Mensaje").fill("FALLA");
   await page.getByRole("button", { name: "Enviar" }).click();

@@ -77,7 +77,7 @@ Nunca pongas el prefijo `NEXT_PUBLIC_` a una variable secreta.
 ## Cómo usarla
 
 1. **Contexto:** describe la empresa (productos, clientes, márgenes, competidores, tono, objetivos). Sin esto los agentes dan consejos genéricos.
-2. **Agentes:** ajusta instrucciones y modelo. "Automático" toma el más reciente de la familia; fija uno si quieres resultados y precios estables.
+2. **Agentes:** ajusta instrucciones y modelo. "Automático" usa el alias vigente de OpenRouter para la familia (GPT Sol, Claude Sonnet, Grok, Gemini Pro, DeepSeek Pro); el modelo real y su precio pueden cambiar sin aviso. Fija uno si quieres estabilidad.
 3. **Proyectos:** contexto adicional para una campaña o iniciativa.
 4. **Chat:** elige agente y proyecto; marca **Comparar** para ver 2 a 4 modelos lado a lado (cada uno se cobra).
 5. **Consumo:** revisa gasto por conversación. Los días y meses usan la hora de Monterrey.
