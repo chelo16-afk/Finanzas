@@ -80,7 +80,8 @@ Nunca pongas el prefijo `NEXT_PUBLIC_` a una variable secreta.
 2. **Agentes:** ajusta instrucciones y modelo. "Automático" usa el alias vigente de OpenRouter para la familia (GPT Sol, Claude Sonnet, Grok, Gemini Pro, DeepSeek Pro); el modelo real y su precio pueden cambiar sin aviso. Fija uno si quieres estabilidad.
 3. **Proyectos:** contexto adicional para una campaña o iniciativa.
 4. **Chat:** elige agente y proyecto; marca **Comparar** para ver 2 a 4 modelos lado a lado (cada uno se cobra).
-5. **Consumo:** revisa gasto por conversación. Los días y meses usan la hora de Monterrey.
+5. **Oficina (Jarvis):** das una orden; Jarvis elige hasta 3 agentes, trabajan en orden y te entrega un reporte. Son hasta 5 llamadas por orden (cada una se cobra y cuenta para tus límites). No ve Meta ni Google y no publica nada.
+6. **Consumo:** revisa gasto por conversación. Los días y meses usan la hora de Monterrey.
 
 ## Pruebas
 

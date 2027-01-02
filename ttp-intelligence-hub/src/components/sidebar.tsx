@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, BookText, Bot, Building2, FolderKanban, LogOut, Menu, Plus, Settings, X } from "lucide-react";
+import { BarChart3, BookText, Briefcase, Bot, Building2, FolderKanban, LogOut, Menu, Plus, Settings, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -10,6 +10,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { Button } from "./ui/button";
 
 const NAV = [
+  { href: "/office", label: "Oficina (Jarvis)", icon: Briefcase },
   { href: "/agents", label: "Agentes", icon: Bot },
   { href: "/projects", label: "Proyectos", icon: FolderKanban },
   { href: "/prompts", label: "Prompts", icon: BookText },

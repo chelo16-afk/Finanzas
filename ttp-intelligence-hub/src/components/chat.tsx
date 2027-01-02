@@ -16,6 +16,7 @@ type Props = {
   agents: Agent[];
   projects: Project[];
   prompts: Prompt[];
+  office?: boolean;
 };
 
 const blank = (turnId: string, model: string | null, role: "user" | "assistant", content: string): ChatMessage => ({
@@ -23,7 +24,7 @@ const blank = (turnId: string, model: string | null, role: "user" | "assistant",
   prompt_tokens: null, completion_tokens: null, cost_usd: null, cost_estimated: false,
 });
 
-export function Chat({ conversation, initialMessages = [], agents, projects, prompts }: Props) {
+export function Chat({ conversation, initialMessages = [], agents, projects, prompts, office = false }: Props) {
   const router = useRouter();
   const [messages, setMessages] = useState(initialMessages);
   const [models, setModels] = useState<ModelInfo[]>([]);
@@ -66,6 +67,7 @@ export function Chat({ conversation, initialMessages = [], agents, projects, pro
     const controller = new AbortController();
     abort.current = controller;
     let started = false;
+    let currentTurn = "";
     let pending = "";
     const isNew = !conversationId.current;
 
@@ -74,7 +76,7 @@ export function Chat({ conversation, initialMessages = [], agents, projects, pro
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
-        body: JSON.stringify({ conversationId: conversationId.current, agentId: agentId || null, projectId: projectId || null, content, models: selected }),
+        body: JSON.stringify({ conversationId: conversationId.current, agentId: agentId || null, projectId: projectId || null, content, models: office ? [] : selected, office }),
       });
       if (!res.ok || !res.body) throw new Error((await res.json().catch(() => null))?.error ?? `Error ${res.status}`);
 
@@ -91,9 +93,13 @@ export function Chat({ conversation, initialMessages = [], agents, projects, pro
           const event = JSON.parse(line) as StreamEvent;
           if (event.type === "start") {
             started = true;
+            currentTurn = event.turnId;
             conversationId.current = event.conversationId;
             setInput("");
             setMessages((m) => [...m, blank(event.turnId, null, "user", content), ...event.models.map((id) => blank(event.turnId, id, "assistant", ""))]);
+          } else if (event.type === "step") {
+            const turnId = currentTurn;
+            setMessages((m) => [...m, blank(turnId, event.model, "assistant", "")]);
           } else if (event.type === "delta") {
             setMessages((m) => {
               const i = m.findLastIndex((x) => x.role === "assistant" && x.model === event.model);
@@ -134,17 +140,18 @@ export function Chat({ conversation, initialMessages = [], agents, projects, pro
   return (
     <div className="flex h-full flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
-        <Select aria-label="Agente" className="w-auto max-w-48" value={agentId} disabled={Boolean(conversation) || busy}
+        {office && <span className="text-sm font-medium">Jarvis y tu equipo</span>}
+        {!office && <Select aria-label="Agente" className="w-auto max-w-48" value={agentId} disabled={Boolean(conversation) || busy}
           onChange={(e) => { setAgentId(e.target.value); if (!compare) setSelected([]); }}>
           <option value="">Sin agente</option>
           {agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </Select>
+        </Select>}
         <Select aria-label="Proyecto" className="w-auto max-w-48" value={projectId} disabled={Boolean(conversation) || busy} onChange={(e) => setProjectId(e.target.value)}>
           <option value="">Sin proyecto</option>
           {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </Select>
-        <ModelPicker models={models} selected={selected} onChange={setSelected} max={compare ? 4 : 1} emptyLabel={compare ? "Elegir modelos" : emptyLabel} />
-        {!conversation && (
+        {!office && <ModelPicker models={models} selected={selected} onChange={setSelected} max={compare ? 4 : 1} emptyLabel={compare ? "Elegir modelos" : emptyLabel} />}
+        {!conversation && !office && (
           <label className="flex items-center gap-1.5 text-sm">
             <input type="checkbox" checked={compare} disabled={busy} onChange={(e) => { setCompare(e.target.checked); setSelected([]); }} />
             Comparar
@@ -165,16 +172,17 @@ export function Chat({ conversation, initialMessages = [], agents, projects, pro
         <div className={cn("mx-auto space-y-6", compare ? "max-w-6xl" : "max-w-3xl")}>
           {turns.length === 0 && (
             <div className="pt-16 text-center text-sm text-muted-foreground">
-              <p className="text-base font-medium text-foreground">{agent?.name ?? "¿En qué trabajamos?"}</p>
-              <p>{agent?.description ?? "Elige un agente o escribe directamente."}</p>
+              <p className="text-base font-medium text-foreground">{office ? "Dale una orden a Jarvis" : (agent?.name ?? "¿En qué trabajamos?")}</p>
+              <p>{office ? "Reparte el trabajo entre tus agentes y te entrega un reporte. No publica nada." : (agent?.description ?? "Elige un agente o escribe directamente.")}</p>
             </div>
           )}
           {turns.map((turn) => (
             <div key={turn.id} className="space-y-3">
               {turn.user && <div className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-muted px-3 py-2 text-sm">{turn.user.content}</div>}
-              <div className={cn("grid gap-3", turn.answers.length > 1 && "md:grid-cols-2")}>
-                {turn.answers.map((m) => (
-                  <article key={m.model} className={cn("min-w-0 space-y-2", turn.answers.length > 1 && "rounded-lg border p-3")}>
+              <div className={cn("grid gap-3", !office && turn.answers.length > 1 && "md:grid-cols-2")}>
+                {turn.answers.map((m) => {
+                  const card = (
+                  <article key={m.model} className={cn("min-w-0 space-y-2", !office && turn.answers.length > 1 && "rounded-lg border p-3")}>
                     <p className="text-xs font-medium text-muted-foreground">{m.model}</p>
                     {m.content ? <Markdown text={m.content} /> : busy && m.status === "complete" && <p className="text-sm text-muted-foreground" role="status">Generando…</p>}
                     {m.status === "error" && <p className="text-sm text-destructive">{m.error}</p>}
@@ -185,7 +193,17 @@ export function Chat({ conversation, initialMessages = [], agents, projects, pro
                       </p>
                     )}
                   </article>
-                ))}
+                  );
+                  // En la Oficina el trabajo intermedio se puede plegar; el reporte queda a la vista.
+                  if (!office || m.model?.startsWith("Jarvis · reporte") || m.status === "error") return card;
+                  const who = m.model?.split(" · ").slice(0, -1).join(" · ");
+                  return (
+                    <details key={m.model} open={busy} className="rounded-lg border px-3 py-2">
+                      <summary className="text-sm font-medium">{who}</summary>
+                      <div className="pt-2">{card}</div>
+                    </details>
+                  );
+                })}
               </div>
             </div>
           ))}

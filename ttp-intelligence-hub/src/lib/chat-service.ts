@@ -13,6 +13,8 @@ export type ChatRequest = {
   projectId?: string | null;
   content: string;
   models: string[];
+  /** Modo Oficina: Jarvis reparte el trabajo entre los agentes. */
+  office?: boolean;
 };
 
 export class ChatError extends Error {
@@ -40,7 +42,7 @@ export async function prepareTurn(db: SupabaseClient, userId: string, req: ChatR
     );
     if (!conversation) throw new ChatError("La conversación no existe.", 404);
   }
-  const agentId = conversation ? conversation.agent_id : (req.agentId ?? null);
+  const agentId = req.office ? null : conversation ? conversation.agent_id : (req.agentId ?? null);
   const projectId = conversation ? conversation.project_id : (req.projectId ?? null);
 
   const agent = agentId
@@ -56,7 +58,8 @@ export async function prepareTurn(db: SupabaseClient, userId: string, req: ChatR
   );
 
   const catalog = await listModels();
-  let requested = [...new Set(req.models.filter(Boolean))];
+  let requested = req.office ? [] : [...new Set(req.models.filter(Boolean))];
+  if (req.office && conversation?.kind === "compare") throw new ChatError("Jarvis no trabaja en comparaciones.");
   if (requested.length === 0) {
     const fallback =
       agent?.model_id ??
@@ -116,18 +119,27 @@ export async function prepareTurn(db: SupabaseClient, userId: string, req: ChatR
     ] as LlmMessage[],
   }));
 
-  return { db, userId, conversationId, turnId, jobs, limits, caps };
+  const office = req.office
+    ? {
+        order: req.content,
+        agents: check(await db.from("agents").select("*").order("name"), "No se pudieron leer los agentes") as Agent[],
+        history: buildHistory(history, { model: models[0].id, kind, maxChars: 20_000 }),
+        businessContext: context?.content ?? "",
+        project,
+        catalog,
+        model: models[0],
+      }
+    : null;
+
+  return { db, userId, conversationId, turnId, jobs: office ? [] : jobs, limits, caps, office };
 }
 
 export type Turn = Awaited<ReturnType<typeof prepareTurn>>;
 
-/** Llama a un modelo, transmite la respuesta y registra mensaje y costo pase lo que pase. */
-export async function runModel(
-  turn: Turn,
-  job: { model: ModelInfo; messages: LlmMessage[] },
-  emit: (e: StreamEvent) => void,
-  signal: AbortSignal,
-) {
+type Job = { model: ModelInfo; messages: LlmMessage[] };
+
+/** Llama a un modelo y registra el costo pase lo que pase. No guarda el mensaje. */
+export async function generate(turn: Turn, job: Job, onText: (text: string) => void, signal: AbortSignal) {
   const { model, messages } = job;
   const admin = createAdminClient();
   const promptEstimate = estimateTokens(messages.map((m) => m.content).join("\n"));
@@ -159,7 +171,7 @@ export async function runModel(
     for await (const chunk of streamChat({ model: model.id, messages, maxTokens: turn.caps.maxOutputTokens, signal })) {
       if (chunk.text) {
         text += chunk.text;
-        emit({ type: "delta", model: model.id, text: chunk.text });
+        onText(chunk.text);
       }
       if (chunk.usage) usage = chunk.usage;
     }
@@ -188,10 +200,18 @@ export async function runModel(
     if (saved.error) console.error("No se pudo cerrar el registro de consumo:", saved.error.message);
   }
 
-  const row = {
-    turn_id: turn.turnId, role: "assistant" as const, content: text, model: model.id, status, error,
-    prompt_tokens: promptTokens, completion_tokens: completionTokens, cost_usd: Number(cost.toFixed(6)), cost_estimated: estimated,
+  return {
+    content: text, status, error, prompt_tokens: promptTokens, completion_tokens: completionTokens,
+    cost_usd: Number(cost.toFixed(6)), cost_estimated: estimated, limited: !billable && !usageId,
   };
+}
+
+export type Generated = Awaited<ReturnType<typeof generate>>;
+
+/** Guarda una respuesta en el historial y avisa al navegador. "label" es lo que se muestra como autor. */
+export async function saveAnswer(turn: Turn, label: string, result: Generated, emit: (e: StreamEvent) => void) {
+  const { limited: _limited, ...fields } = result;
+  const row = { turn_id: turn.turnId, role: "assistant" as const, model: label, ...fields };
   const inserted = await turn.db.from("messages")
     .insert({ ...row, conversation_id: turn.conversationId }).select(MESSAGE_COLUMNS).single();
   if (inserted.error) {
@@ -200,4 +220,10 @@ export async function runModel(
     return;
   }
   emit({ type: "done", message: inserted.data as ChatMessage });
+}
+
+export async function runModel(turn: Turn, job: Job, emit: (e: StreamEvent) => void, signal: AbortSignal) {
+  const id = job.model.id;
+  const result = await generate(turn, job, (text) => emit({ type: "delta", model: id, text }), signal);
+  await saveAnswer(turn, id, result, emit);
 }

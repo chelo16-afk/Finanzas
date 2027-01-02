@@ -148,6 +148,29 @@ try {
   if (shots) await page.screenshot({ path: `${shots}/compare.png` });
   step("comparación de dos modelos");
 
+  const beforeOffice = requests.length;
+  await page.goto(`${base}/office`);
+  await page.getByLabel("Mensaje").fill("que anuncios publico hoy");
+  await page.getByRole("button", { name: "Enviar" }).click();
+  await page.waitForURL(/\/c\//);
+  await page.getByText("Jarvis · reporte").waitFor();
+  await page.getByText("100 + 20 tokens").last().waitFor({ state: "attached" });
+  await page.reload();
+  const calls4 = requests.slice(beforeOffice);
+  assert.equal(calls4.length, 4, "plan + 2 especialistas + reporte");
+  assert.ok(calls4[2].messages.at(-1).content.includes("Trabajo de Creative Director"), "el auditor ve el trabajo previo");
+  assert.ok(calls4[3].messages.at(-1).content.includes("Trabajo de Business Auditor"), "el reporte ve todo");
+  assert.equal(await page.locator("details article").count(), 3);
+  assert.equal(await page.locator("article").count(), 4);
+  assert.equal(await page.getByLabel("Agente").count(), 0);
+  if (shots) await page.screenshot({ path: `${shots}/office.png` });
+  await page.getByLabel("Mensaje").fill("hazlo mas corto");
+  await page.getByRole("button", { name: "Enviar" }).click();
+  await page.getByText("Jarvis · reporte").nth(1).waitFor();
+  const second = requests.at(-4);
+  assert.ok(second.messages.some((m) => m.role === "assistant"), "Jarvis recuerda su reporte anterior");
+  step("Oficina: Jarvis reparte, los agentes trabajan y reporta");
+
   await page.goto(`${base}/settings`);
   await page.getByLabel("Límite diario (USD)").fill("0");
   await page.getByRole("button", { name: "Guardar" }).click();

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/form";
 import { requireMember } from "@/lib/auth";
 import { loadChatOptions } from "@/lib/chat-data";
+import { isOfficeLabel } from "@/lib/office";
 
 export default async function ConversationPage({ params }: { params: Promise<{ id: string }> }) {
   const { supabase } = await requireMember();
@@ -30,7 +31,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
         </div>
       </details>
       <div className="min-h-0 flex-1">
-        <Chat key={id} conversation={conversation} initialMessages={messages} {...await loadChatOptions(supabase)} />
+        <Chat key={id} office={messages.some((m) => isOfficeLabel(m.model))} conversation={conversation} initialMessages={messages} {...await loadChatOptions(supabase)} />
       </div>
     </div>
   );

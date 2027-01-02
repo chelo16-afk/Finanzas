@@ -19,7 +19,9 @@ export const server = createServer((req, res) => {
     }
     res.writeHead(200, { "Content-Type": "text/event-stream" });
     const send = (o) => res.write(`data: ${JSON.stringify(o)}\n\n`);
-    const words = prompt.includes("LENTO") ? Array(200).fill("lento ") : ["Respuesta ", "de **prueba** ", `de ${body.model} `, "![x](https://example.com/robo.png)"];
+    const planning = body.messages[0].content.includes("Responde SOLO con JSON");
+    const plan = JSON.stringify({ tasks: [{ agent: "Creative Director", task: "ENCARGO-COPYS" }, { agent: "Business Auditor", task: "ENCARGO-AUDITAR" }] });
+    const words = planning ? [plan] : prompt.includes("LENTO") ? Array(200).fill("lento ") : ["Respuesta ", "de **prueba** ", `de ${body.model} `, "![x](https://example.com/robo.png)"];
     let i = 0;
     const timer = setInterval(() => {
       if (i < words.length) return send({ choices: [{ delta: { content: words[i++] } }] });

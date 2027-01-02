@@ -2,6 +2,7 @@ import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { getMember } from "@/lib/auth";
 import { ChatError, prepareTurn, runModel } from "@/lib/chat-service";
+import { runOffice } from "@/lib/office-service";
 import type { StreamEvent } from "@/lib/types";
 
 export const maxDuration = 300;
@@ -12,6 +13,7 @@ const schema = z.object({
   projectId: z.uuid().nullish(),
   content: z.string().trim().min(1, "Escribe un mensaje.").max(40_000, "El mensaje es demasiado largo."),
   models: z.array(z.string().max(200)).max(8),
+  office: z.boolean().optional(),
 });
 
 export async function POST(request: Request) {
@@ -52,7 +54,7 @@ export async function POST(request: Request) {
         }
       };
       emit({ type: "start", conversationId: turn.conversationId, turnId: turn.turnId, models: turn.jobs.map((j) => j.model.id) });
-      void Promise.all(turn.jobs.map((job) => runModel(turn, job, emit, abort.signal)))
+      void (turn.office ? runOffice(turn, emit, abort.signal) : Promise.all(turn.jobs.map((job) => runModel(turn, job, emit, abort.signal))))
         .catch((e) => {
           console.error(e);
           emit({ type: "fatal", error: "Error inesperado en el servidor." });

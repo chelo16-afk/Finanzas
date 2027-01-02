@@ -3,6 +3,7 @@ import { exportFileName, toMarkdown } from "@/lib/export";
 import { executeAction } from "@/lib/integrations/gate";
 import { effectiveLimit, serverCaps } from "@/lib/limits";
 import { estimateCost, pickModelForFamily } from "@/lib/models";
+import { isOfficeLabel, parsePlan } from "@/lib/office";
 import { buildHistory, buildSystemPrompt } from "@/lib/prompt";
 import { parseSse } from "@/lib/sse";
 import type { ModelInfo } from "@/lib/types";
@@ -78,4 +79,23 @@ describe("aprobación humana", () => {
     await expect(executeAction(action, { a: 1, b: 2 }, { ...approved, status: "pending" })).rejects.toThrow("aprobación");
   });
   it("ejecuta lo aprobado", async () => expect(await executeAction(action, { a: 1, b: 2 }, approved)).toBe("ejecutado"));
+});
+
+describe("Oficina", () => {
+  const names = ["Creative Director", "Business Auditor"];
+  it("lee el plan aunque venga envuelto en texto y descarta agentes inventados", () => {
+    const text = 'Claro:\n```json\n{"tasks":[{"agent":"creative director","task":"copys"},{"agent":"Hacker","task":"x"}]}\n```';
+    expect(parsePlan(text, names)).toEqual([{ agent: "Creative Director", task: "copys" }]);
+  });
+  it("limita a 3 tareas y distingue plan vacío de respuesta inválida", () => {
+    const many = JSON.stringify({ tasks: Array(9).fill({ agent: "Business Auditor", task: "t" }) });
+    expect(parsePlan(many, names)).toHaveLength(3);
+    expect(parsePlan('{"tasks":[]}', names)).toEqual([]);
+    expect(parsePlan("no sé", names)).toBeNull();
+    expect(parsePlan('{"tasks":[{"agent":"Otro","task":"x"}]}', names)).toBeNull();
+  });
+  it("reconoce sus conversaciones", () => {
+    expect(isOfficeLabel("Jarvis · plan · m")).toBe(true);
+    expect(isOfficeLabel("openai/gpt")).toBe(false);
+  });
 });

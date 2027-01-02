@@ -41,6 +41,7 @@ export type ConversationKind = "chat" | "compare";
 /** Eventos NDJSON que /api/chat envía al navegador. */
 export type StreamEvent =
   | { type: "start"; conversationId: string; turnId: string; models: string[] }
+  | { type: "step"; model: string }
   | { type: "delta"; model: string; text: string }
   | { type: "done"; message: ChatMessage }
   | { type: "fatal"; error: string };
